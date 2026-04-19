@@ -1,0 +1,2854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ASL Alphabet — ActionCensus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --accent: #00e860;
+  --warn: #f5a623;
+  --err: #ff5b5b;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: #0a0a0a;
+  color: #fff;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+body.results-page { overflow: auto; height: auto; min-height: 100vh; background: #fff; color: #1a1a1a; }
+
+/* ─── Loading Overlay ─── */
+#loading-overlay {
+  position: fixed; inset: 0;
+  background: #0a0a0a;
+  z-index: 99999;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 1.5rem;
+  transition: opacity 0.6s ease;
+}
+#loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loader-ring {
+  width: 52px; height: 52px;
+  border: 2px solid rgba(255,255,255,0.1);
+  border-top: 2px solid #fff;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading-overlay h3 { font-size: 1.4rem; font-weight: 400; color: #fff; letter-spacing: -0.01em; }
+#loading-status { font-size: 0.95rem; color: rgba(255,255,255,0.4); }
+.progress-track {
+  width: 240px; height: 2px;
+  background: rgba(255,255,255,0.1); border-radius: 1px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; width: 0%;
+  background: #fff;
+  border-radius: 1px;
+  transition: width 0.4s ease;
+}
+
+/* ─── Start Screen ─── */
+#start-screen {
+  position: fixed; inset: 0;
+  background: #0a0a0a;
+  z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 2rem;
+  overflow-y: auto;
+}
+.start-card {
+  max-width: 520px; width: 100%;
+  text-align: center;
+}
+.start-badge {
+  display: inline-block;
+  font-size: 0.7rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.18em;
+  color: rgba(255,255,255,0.5);
+  border: 1px solid rgba(255,255,255,0.15);
+  padding: 0.35rem 0.9rem;
+  border-radius: 100px;
+  margin-bottom: 2rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+.start-title {
+  font-size: clamp(2.4rem, 6vw, 3.6rem);
+  font-weight: 200;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  margin-bottom: 1rem;
+}
+.start-title em { font-style: normal; color: var(--accent); font-weight: 400; }
+.start-sub {
+  font-size: 1rem; color: rgba(255,255,255,0.55);
+  line-height: 1.5; margin-bottom: 2.5rem;
+  max-width: 420px; margin-left: auto; margin-right: auto;
+}
+.mode-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 0.75rem; margin-bottom: 1rem;
+}
+.mode-btn {
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.03);
+  padding: 1.2rem 1rem;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: #fff;
+  transition: all 0.2s ease;
+}
+.mode-btn:hover { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.05); }
+.mode-btn.selected { border-color: var(--accent); background: rgba(0,232,96,0.07); }
+.mode-btn .mlabel {
+  font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.14em; color: rgba(255,255,255,0.5);
+  margin-bottom: 0.4rem; font-family: 'JetBrains Mono', monospace;
+}
+.mode-btn.selected .mlabel { color: var(--accent); }
+.mode-btn .mname { font-size: 1.05rem; font-weight: 500; margin-bottom: 0.35rem; letter-spacing: -0.01em; }
+.mode-btn .mdesc { font-size: 0.78rem; color: rgba(255,255,255,0.45); line-height: 1.4; }
+.opt-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  margin-bottom: 0.6rem;
+  background: rgba(255,255,255,0.02);
+}
+.opt-row label { font-size: 0.9rem; color: rgba(255,255,255,0.8); cursor: pointer; }
+.opt-row label small { display: block; color: rgba(255,255,255,0.4); font-size: 0.72rem; margin-top: 0.15rem; }
+.toggle {
+  position: relative;
+  width: 44px; height: 24px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+.toggle.on { background: var(--accent); }
+.toggle::after {
+  content: ''; position: absolute;
+  top: 2px; left: 2px;
+  width: 20px; height: 20px;
+  background: #fff; border-radius: 50%;
+  transition: transform 0.2s ease;
+}
+.toggle.on::after { transform: translateX(20px); }
+
+.camera-settings {
+  margin-top: 0.6rem;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding-top: 0.9rem;
+}
+.camera-settings summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: rgba(255,255,255,0.55);
+  list-style: none;
+  padding: 0.2rem 0;
+  user-select: none;
+}
+.camera-settings summary::-webkit-details-marker { display: none; }
+.camera-settings summary::after {
+  content: '  ▸';
+  font-size: 0.7rem;
+  color: rgba(255,255,255,0.35);
+  transition: transform 0.2s;
+  display: inline-block;
+}
+.camera-settings[open] summary::after { transform: rotate(90deg); }
+.camera-settings summary:hover { color: rgba(255,255,255,0.85); }
+.cs-body { padding-top: 0.8rem; }
+.cs-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 0.7rem; gap: 0.8rem;
+}
+.cs-row label {
+  font-size: 0.8rem; color: rgba(255,255,255,0.7);
+  flex-shrink: 0;
+}
+.cs-row select {
+  flex: 1;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  color: #fff;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  max-width: 60%;
+}
+.cs-hint {
+  font-size: 0.7rem;
+  color: rgba(255,255,255,0.4);
+  line-height: 1.45;
+  padding-top: 0.4rem;
+}
+
+.begin-btn-main {
+  width: 100%;
+  font-size: 1.05rem; font-weight: 600;
+  color: #0a0a0a; background: #fff;
+  padding: 1.1rem;
+  border-radius: 100px;
+  cursor: pointer; border: none;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  margin-top: 1.2rem;
+  letter-spacing: -0.01em;
+}
+.begin-btn-main:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(255,255,255,0.15); }
+.begin-btn-main:active { transform: scale(0.98); }
+
+/* ─── Main App ─── */
+#page-main { position: fixed; inset: 0; display: none; }
+.app-container { position: relative; width: 100%; height: 100%; background: #000; }
+video, canvas.landmark-canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+video#input-video { transform: scaleX(-1); /* selfie mirror; dynamically overridden by applyVideoOrientation */ }
+canvas.landmark-canvas { pointer-events: none; /* landmarks drawn in mirrored space already (MediaPipe receives pre-mirrored frames) */ }
+
+.video-tint {
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.05) 70%, rgba(0,0,0,0.5) 100%);
+  z-index: 5; pointer-events: none;
+}
+
+/* Top HUD */
+.hud-top {
+  position: absolute; top: 0; left: 0; right: 0;
+  z-index: 20;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.5rem 2rem;
+  padding-top: calc(1.5rem + var(--safe-area-top));
+  pointer-events: none;
+}
+.hud-badge, .hud-progress-badge {
+  font-size: 0.75rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.14em;
+  color: rgba(255,255,255,0.7);
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 0.55rem 1.1rem;
+  border-radius: 100px;
+  border: 1px solid rgba(255,255,255,0.1);
+  pointer-events: auto;
+  font-family: 'JetBrains Mono', monospace;
+}
+.hud-progress-badge .pill-accent { color: var(--accent); }
+.hud-exit {
+  font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em;
+  color: rgba(255,255,255,0.6);
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(10px);
+  padding: 0.55rem 1rem;
+  border-radius: 100px;
+  border: 1px solid rgba(255,255,255,0.1);
+  font-family: 'JetBrains Mono', monospace;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* ─── Reference Panel (letter card) ─── */
+.reference-panel {
+  position: absolute;
+  top: 50%;
+  left: 2rem;
+  transform: translateY(-50%);
+  width: min(380px, 34vw);
+  background: rgba(10,10,10,0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  padding: 1.5rem;
+  z-index: 15;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.reference-panel::-webkit-scrollbar { width: 4px; }
+.reference-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+.reference-letter-row {
+  display: flex; align-items: center; gap: 1rem;
+  margin-bottom: 1rem;
+}
+.reference-letter {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 4.5rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  letter-spacing: -0.04em;
+}
+.reference-meta {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(255,255,255,0.45);
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.4;
+}
+.reference-meta .tag {
+  display: inline-block;
+  background: rgba(255,255,255,0.08);
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-right: 0.3rem;
+  color: rgba(255,255,255,0.7);
+}
+.reference-meta .tag.motion { background: rgba(245,166,35,0.15); color: var(--warn); }
+.reference-svg-wrap {
+  aspect-ratio: 1; width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 16px;
+  padding: 0.5rem;
+  margin-bottom: 1rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.reference-svg-wrap svg { width: 100%; height: 100%; }
+.reference-svg-wrap img {
+  max-width: 100%; max-height: 100%;
+  /* Wikimedia ASL illustrations are black on transparent — invert for our dark theme.
+     If the image fails, onerror swaps in our inline SVG which doesn't need this filter. */
+  filter: invert(0.92);
+  image-rendering: -webkit-optimize-contrast;
+}
+.reference-desc {
+  font-size: 0.87rem;
+  line-height: 1.55;
+  color: rgba(255,255,255,0.78);
+}
+.reference-hint {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--warn);
+  line-height: 1.4;
+  min-height: 1.05rem;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.reference-hint.visible { opacity: 1; }
+
+/* ─── Target Prompt (center bottom) ─── */
+.target-prompt {
+  position: absolute;
+  bottom: 9rem;
+  bottom: calc(9rem + var(--safe-area-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  text-align: center;
+  pointer-events: none;
+}
+.target-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 0.4rem;
+}
+.target-letter-hero {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(4rem, 10vw, 7rem);
+  font-weight: 700;
+  color: #fff;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-shadow: 0 4px 40px rgba(0,0,0,0.6);
+}
+.target-letter-hero.success { color: var(--accent); text-shadow: 0 0 60px rgba(0,232,96,0.5); }
+
+/* Detected preview chip */
+.detected-chip {
+  position: absolute;
+  bottom: 5.5rem;
+  bottom: calc(5.5rem + var(--safe-area-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1.1rem 0.55rem 0.9rem;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 100px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: rgba(255,255,255,0.8);
+  pointer-events: none;
+}
+.detected-chip .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(255,255,255,0.3);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.detected-chip.active .dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.detected-chip .dlet {
+  font-weight: 700; color: #fff; font-size: 0.9rem;
+}
+.detected-chip.mismatch .dlet { color: var(--warn); }
+.detected-chip.match .dlet { color: var(--accent); }
+
+/* Hold-to-advance ring */
+.hold-ring-container {
+  position: absolute;
+  right: 2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 16;
+  width: 120px; height: 120px;
+  opacity: 0.95;
+  pointer-events: none;
+}
+.hold-ring-container svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hold-ring-bg { fill: none; stroke: rgba(255,255,255,0.12); stroke-width: 4; }
+.hold-ring-fill {
+  fill: none; stroke: var(--accent);
+  stroke-width: 4; stroke-linecap: round;
+  stroke-dasharray: 351.86;
+  stroke-dashoffset: 351.86;
+  transition: stroke-dashoffset 0.08s linear;
+  filter: drop-shadow(0 0 8px rgba(0,232,96,0.5));
+}
+.hold-ring-label {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.14em;
+  color: rgba(255,255,255,0.6);
+  text-align: center;
+}
+.hold-ring-label strong {
+  display: block; font-size: 1.3rem; color: #fff; letter-spacing: -0.02em;
+  margin-top: 0.15rem;
+}
+
+/* Status bar (bottom) */
+.status-bar {
+  position: absolute;
+  bottom: 2rem;
+  bottom: calc(2rem + var(--safe-area-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex; gap: 1.5rem; align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.14em;
+  color: rgba(255,255,255,0.55);
+  pointer-events: none;
+}
+.status-bar .stat-group { display: flex; align-items: center; gap: 0.4rem; }
+.status-bar .stat-val { color: #fff; font-size: 0.8rem; }
+.status-bar .dot-sep { width: 3px; height: 3px; background: rgba(255,255,255,0.3); border-radius: 50%; }
+
+/* No-hand overlay */
+.no-hand-overlay {
+  position: absolute; inset: 0;
+  z-index: 10;
+  display: none;
+  align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(2px);
+}
+.no-hand-overlay.active { display: flex; }
+.no-hand-text {
+  font-size: clamp(1.5rem, 4vw, 2.5rem);
+  font-weight: 500;
+  color: rgba(255,255,255,0.85);
+  text-align: center;
+  text-shadow: 0 2px 20px rgba(0,0,0,0.6);
+  padding: 0 2rem;
+}
+.no-hand-text small {
+  display: block; font-size: 0.7em; color: rgba(255,255,255,0.55);
+  margin-top: 0.5rem; font-weight: 400;
+}
+
+/* Success flash */
+.success-flash {
+  position: absolute; inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0,232,96,0.25) 0%, rgba(0,232,96,0) 70%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.success-flash.flash { opacity: 1; }
+
+/* Countdown */
+.countdown-overlay {
+  position: absolute; inset: 0;
+  z-index: 50;
+  display: none;
+  flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(4px);
+}
+.countdown-overlay.active { display: flex; }
+.countdown-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.2em;
+  color: rgba(255,255,255,0.55);
+  margin-bottom: 1rem;
+}
+.countdown-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(10rem, 22vw, 18rem);
+  font-weight: 700;
+  color: #fff;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  text-shadow: 0 4px 80px rgba(0,0,0,0.5);
+}
+.countdown-num.go { font-size: clamp(5rem, 12vw, 10rem); color: var(--accent); text-shadow: 0 0 60px rgba(0,232,96,0.5); }
+.countdown-sub {
+  font-size: clamp(1rem, 2.5vw, 1.6rem);
+  color: rgba(255,255,255,0.7);
+  margin-top: 1.5rem;
+  text-align: center;
+  max-width: 90vw;
+  padding: 0 2rem;
+}
+
+/* ─── Calibration Overlay ─── */
+.calib-overlay {
+  position: absolute; inset: 0;
+  z-index: 45;
+  display: none;
+  align-items: center; justify-content: flex-end;
+  padding-right: clamp(2rem, 6vw, 5rem);
+  background: linear-gradient(to right, rgba(0,0,0,0.0) 0%, rgba(0,0,0,0.0) 40%, rgba(10,10,10,0.85) 70%, rgba(10,10,10,0.92) 100%);
+}
+.calib-overlay.active { display: flex; }
+.calib-panel {
+  background: rgba(15,15,15,0.72);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 20px;
+  padding: 2rem 2.5rem;
+  width: clamp(320px, 32vw, 440px);
+  color: #fff;
+}
+.calib-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 1.5rem;
+}
+.calib-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.15em;
+  color: var(--accent);
+}
+.calib-skip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.5);
+  cursor: pointer;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 100px;
+  transition: color 0.2s, border-color 0.2s;
+}
+.calib-skip:hover { color: #fff; border-color: rgba(255,255,255,0.25); }
+.calib-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  margin: 0.5rem 0 1rem 0;
+}
+.calib-ref-img {
+  width: 140px; height: 140px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  padding: 0.4rem;
+}
+.calib-ref-img img {
+  max-width: 100%; max-height: 100%;
+  filter: invert(0.92);
+  image-rendering: -webkit-optimize-contrast;
+}
+.calib-ref-img svg {
+  width: 100%; height: 100%;
+}
+.calib-big-letter {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(5rem, 8vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+.calib-instruction {
+  font-size: 1.05rem;
+  color: rgba(255,255,255,0.85);
+  text-align: center;
+  margin-bottom: 1.5rem;
+  line-height: 1.4;
+}
+.calib-instruction em {
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 600;
+}
+.calib-progress-track {
+  height: 4px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 100px;
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+.calib-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
+.calib-status {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  text-align: center;
+  color: rgba(255,255,255,0.5);
+  letter-spacing: 0.05em;
+}
+.calib-status.holding { color: var(--accent); }
+.calib-status.waiting { color: #f5a623; }
+
+/* ─── Results Page ─── */
+#page-results {
+  display: none;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 4rem 2rem;
+}
+.results-hero { text-align: center; margin-bottom: 3rem; }
+.results-hero .r-badge {
+  display: inline-block;
+  font-size: 0.7rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.18em;
+  color: rgba(26,26,26,0.5);
+  border: 1px solid rgba(26,26,26,0.15);
+  padding: 0.35rem 0.9rem;
+  border-radius: 100px;
+  margin-bottom: 1.5rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+.results-hero h1 {
+  font-size: clamp(2.4rem, 5vw, 3.4rem);
+  font-weight: 200;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.75rem;
+  color: #1a1a1a;
+  line-height: 1.05;
+}
+.results-hero p {
+  font-size: 1rem;
+  color: rgba(26,26,26,0.6);
+  max-width: 520px;
+  margin: 0 auto;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 3rem;
+}
+.sum-card {
+  background: #fafafa;
+  border: 1px solid rgba(0,0,0,0.06);
+  border-radius: 16px;
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+}
+.sum-card .sum-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 2.2rem;
+  font-weight: 600;
+  color: #1a1a1a;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.sum-card .sum-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(26,26,26,0.5);
+  margin-top: 0.5rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+.letter-grid-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 3rem;
+}
+.lgr-cell {
+  aspect-ratio: 1;
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 12px;
+  background: #fafafa;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 0.5rem;
+  position: relative;
+}
+.lgr-cell.correct { background: rgba(0,232,96,0.08); border-color: rgba(0,160,70,0.25); }
+.lgr-cell.missed  { background: rgba(255,91,91,0.06); border-color: rgba(200,60,60,0.18); }
+.lgr-cell.skipped { background: #f2f2f2; border-color: rgba(0,0,0,0.05); }
+.lgr-letter {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.6rem; font-weight: 600;
+  color: #1a1a1a;
+  line-height: 1;
+}
+.lgr-time {
+  font-size: 0.65rem;
+  color: rgba(26,26,26,0.5);
+  margin-top: 0.3rem;
+  font-family: 'JetBrains Mono', monospace;
+}
+.lgr-cell.missed .lgr-time { color: rgba(200,60,60,0.7); }
+.r-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+.r-btn {
+  padding: 0.9rem 1.8rem;
+  font-size: 0.9rem; font-weight: 600;
+  border-radius: 100px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  border: 1px solid rgba(0,0,0,0.15);
+  background: transparent;
+  color: #1a1a1a;
+}
+.r-btn:hover { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.r-btn.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.r-btn.primary:hover { background: #333; }
+
+/* Responsive */
+@media (max-width: 760px) {
+  .reference-panel { width: min(260px, 40vw); padding: 1rem; left: 1rem; }
+  .reference-letter { font-size: 3rem; }
+  .reference-desc { font-size: 0.72rem; }
+  .hold-ring-container { right: 1rem; width: 90px; height: 90px; }
+  .target-prompt { bottom: 7rem; }
+  .detected-chip { bottom: 4rem; }
+}
+@media (max-width: 560px) {
+  .reference-panel {
+    left: 50%; top: auto; bottom: 7.5rem;
+    transform: translateX(-50%);
+    width: calc(100% - 2rem);
+    max-width: 340px;
+  }
+  .reference-svg-wrap { display: none; }
+  .reference-desc { display: none; }
+  .target-prompt { display: none; }
+  .hold-ring-container { right: 1rem; top: 30%; transform: translateY(-50%); }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading-overlay">
+  <div class="loader-ring"></div>
+  <h3>Initializing Hand Tracker</h3>
+  <div id="loading-status">Loading MediaPipe model…</div>
+  <div class="progress-track">
+    <div class="progress-fill" id="loading-progress"></div>
+  </div>
+  <p style="font-size:0.8rem; color:rgba(255,255,255,0.3); max-width:280px; text-align:center; margin-top:0.5rem;">
+    Camera permissions required · Best in well-lit rooms
+  </p>
+</div>
+
+<!-- Start -->
+<div id="start-screen">
+  <div class="start-card">
+    <div class="start-badge">ActionCensus · Motor Learning</div>
+    <h1 class="start-title">Sign <em>A</em> through <em>Z</em></h1>
+    <p class="start-sub">Webcam-based ASL alphabet trainer. Match the sign on screen — hold the handshape steady and the system advances automatically. Built for the browser. No install.</p>
+
+    <div class="mode-grid">
+      <button class="mode-btn selected" data-mode="practice" type="button">
+        <div class="mlabel">Free</div>
+        <div class="mname">Practice</div>
+        <div class="mdesc">Any order. Live classification. No scoring.</div>
+      </button>
+      <button class="mode-btn" data-mode="test" type="button">
+        <div class="mlabel">Timed</div>
+        <div class="mname">Full Alphabet</div>
+        <div class="mdesc">A through Z. Progress, time, accuracy.</div>
+      </button>
+    </div>
+
+    <div class="opt-row">
+      <label for="opt-interleave">
+        Contextual interleaving
+        <small>Shuffle order so similar letters don't cluster — better retention.</small>
+      </label>
+      <div class="toggle" id="opt-interleave"></div>
+    </div>
+    <div class="opt-row">
+      <label for="opt-skip-motion">
+        Skip motion letters (J, Z)
+        <small>Harder to classify reliably on slow cameras.</small>
+      </label>
+      <div class="toggle" id="opt-skip-motion"></div>
+    </div>
+    <div class="opt-row">
+      <label for="opt-mirror">
+        I'm left-handed
+        <small>Mirror the hand-orientation logic.</small>
+      </label>
+      <div class="toggle" id="opt-mirror"></div>
+    </div>
+
+    <div class="opt-row">
+      <label for="opt-calibrate">
+        Calibrate to my hand
+        <small>30-second first-run tune for accuracy. Saves locally.</small>
+      </label>
+      <div class="toggle on" id="opt-calibrate"></div>
+    </div>
+
+    <details class="camera-settings">
+      <summary>Camera settings</summary>
+      <div class="cs-body">
+        <div class="cs-row">
+          <label for="cs-device">Camera</label>
+          <select id="cs-device"><option value="">Default</option></select>
+        </div>
+        <div class="cs-row">
+          <label for="cs-rotation">Orientation</label>
+          <select id="cs-rotation">
+            <option value="0">Normal</option>
+            <option value="180">Rotated 180° (upside down)</option>
+            <option value="90">Rotated 90° clockwise</option>
+            <option value="270">Rotated 90° counter-clockwise</option>
+            <option value="flipv">Flipped vertically</option>
+          </select>
+        </div>
+        <div class="cs-hint">
+          If your camera feed looks wrong (upside down, sideways, frozen), try another device here.
+          Virtual cameras (OBS, etc.) often cause issues — use your physical camera if possible.
+        </div>
+      </div>
+    </details>
+
+    <button class="begin-btn-main" id="begin-main">Begin</button>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="page-main">
+  <div class="app-container">
+    <video id="input-video" autoplay playsinline muted></video>
+    <canvas class="landmark-canvas" id="landmark-canvas"></canvas>
+    <div class="video-tint"></div>
+
+    <div class="success-flash" id="success-flash"></div>
+
+    <div class="hud-top">
+      <div class="hud-progress-badge"><span id="progress-text">Practice</span></div>
+      <div class="hud-exit" id="hud-exit">Exit</div>
+    </div>
+
+    <!-- Reference card (left) -->
+    <div class="reference-panel" id="reference-panel">
+      <div class="reference-letter-row">
+        <div class="reference-letter" id="ref-letter">A</div>
+        <div class="reference-meta" id="ref-meta">
+          <div id="ref-tags"><span class="tag">Static</span></div>
+        </div>
+      </div>
+      <div class="reference-svg-wrap" id="ref-svg-wrap"></div>
+      <div class="reference-desc" id="ref-desc">—</div>
+      <div class="reference-hint" id="ref-hint"></div>
+    </div>
+
+    <!-- Hold ring (right) -->
+    <div class="hold-ring-container" id="hold-ring">
+      <svg viewBox="0 0 120 120">
+        <circle class="hold-ring-bg" cx="60" cy="60" r="56"/>
+        <circle class="hold-ring-fill" id="hold-ring-fill" cx="60" cy="60" r="56"/>
+      </svg>
+      <div class="hold-ring-label">Hold<strong id="hold-ring-pct">0%</strong></div>
+    </div>
+
+    <!-- Target prompt -->
+    <div class="target-prompt" id="target-prompt">
+      <div class="target-label">Sign</div>
+      <div class="target-letter-hero" id="target-letter">A</div>
+    </div>
+
+    <div class="detected-chip" id="detected-chip">
+      <div class="dot"></div>
+      <span>Detected:</span>
+      <span class="dlet" id="detected-letter">—</span>
+    </div>
+
+    <!-- Debug overlay — shows top ML model scores per frame. Enable via ?debug=1 URL param. -->
+    <div id="debug-overlay" style="display:none; position:absolute; top:80px; right:16px; background:rgba(0,0,0,0.75); padding:12px 16px; border-radius:12px; color:#fff; font-family:'JetBrains Mono', monospace; font-size:11px; line-height:1.6; z-index:30; border:1px solid rgba(255,255,255,0.1); min-width:180px;">
+      <div style="opacity:0.5; margin-bottom:6px; font-size:9px; letter-spacing:0.1em; text-transform:uppercase;">ML Top-5 Scores</div>
+      <div id="debug-scores">—</div>
+      <div style="opacity:0.5; margin-top:8px; font-size:9px;">Target: <span id="debug-target" style="color:#00e860;">A</span>  |  Votes: <span id="debug-votes">—</span></div>
+      <div style="opacity:0.5; font-size:9px;">Mirror: <span id="debug-mirror">off</span></div>
+    </div>
+
+    <div class="status-bar">
+      <div class="stat-group"><span>Correct</span><span class="stat-val" id="stat-correct">0</span></div>
+      <div class="dot-sep"></div>
+      <div class="stat-group"><span>Time</span><span class="stat-val" id="stat-time">0:00</span></div>
+      <div class="dot-sep"></div>
+      <div class="stat-group"><span>FPS</span><span class="stat-val" id="stat-fps">—</span></div>
+    </div>
+
+    <!-- No hand -->
+    <div class="no-hand-overlay" id="no-hand-overlay">
+      <div class="no-hand-text">
+        Show your hand
+        <small>Palm roughly facing the camera · arm's length away</small>
+      </div>
+    </div>
+
+    <!-- Countdown -->
+    <div class="countdown-overlay" id="countdown">
+      <div class="countdown-label">Starting in</div>
+      <div class="countdown-num" id="countdown-num">3</div>
+      <div class="countdown-sub">Match the letter. Hold the shape steady to advance.</div>
+    </div>
+
+    <!-- Calibration overlay -->
+    <div class="calib-overlay" id="calib-overlay">
+      <div class="calib-panel">
+        <div class="calib-header">
+          <div class="calib-badge">Calibration · <span id="calib-step-num">1</span> / 6</div>
+          <div class="calib-skip" id="calib-skip">Skip →</div>
+        </div>
+        <div class="calib-hero">
+          <div class="calib-ref-img" id="calib-ref-img"></div>
+          <div class="calib-big-letter" id="calib-letter">A</div>
+        </div>
+        <div class="calib-instruction" id="calib-instr">Sign <em>A</em> and hold steady</div>
+        <div class="calib-progress-track">
+          <div class="calib-progress-fill" id="calib-progress-fill"></div>
+        </div>
+        <div class="calib-status" id="calib-status">Detecting your hand…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Results -->
+<div id="page-results"></div>
+
+<!-- === SCRIPT === -->
+<script type="module">
+
+// ─── CONFIG ───────────────────────────────────────────────────────────────
+const CFG = {
+  HOLD_MS: 650,                // time a stable correct classification must be held
+  CONF_THRESHOLD: 0.55,        // min classifier confidence to accept as "correct"
+  SMOOTHING_ALPHA: 0.35,       // EMA smoothing on per-letter confidence score
+  MIN_LANDMARK_PRESENCE: 0.5,  // MediaPipe's own confidence
+  NO_HAND_TIMEOUT_MS: 1200,
+  HINT_AFTER_MS: 4000,         // show corrective hint if stuck
+  SKIP_AFTER_MS: 25000,        // in test mode, allow skip (mark as missed)
+  MOTION_BUFFER_FRAMES: 40,    // ~1.3s at 30fps for J/Z trajectory
+};
+
+// Letter ordering
+const ORDER_EASY_TO_HARD = ['A','B','C','L','Y','O','I','F','W','D','V','U','K','H','R','G','X','P','Q','E','S','T','M','N','J','Z'];
+// Interleaved: similar letters pushed apart (contextual interference)
+const ORDER_INTERLEAVED   = ['A','L','F','Y','C','U','W','I','D','O','K','H','V','B','R','G','P','E','Q','X','S','M','T','N','J','Z'];
+
+// ─── ASL REFERENCE DATA ───────────────────────────────────────────────────
+// Descriptions for user-facing reference card
+const LETTER_INFO = {
+  A: { desc: "Closed fist: all four fingers folded tightly into palm. Thumb extended straight alongside (on the radial side), NOT across the palm. Palm faces forward.", motion: false },
+  B: { desc: "All four fingers straight up, pressed together side-by-side. Thumb folded flat across the palm, tucked against the base of the fingers. Palm faces forward.", motion: false },
+  C: { desc: "All fingers curved into a C-shape, together (not spread). Thumb curves opposite the fingers. The gap between thumb and index should clearly form a C. Palm faces sideways.", motion: false },
+  D: { desc: "Index finger straight up. Middle, ring, pinky all curl down to touch the thumb — forming a closed circle. Thumb touches the tips of the three curled fingers. Palm faces forward.", motion: false },
+  E: { desc: "All four fingers curled tightly down, fingertips pressing against the thumb which is folded across in front of the palm. Looks like a tight compressed claw. Palm faces forward.", motion: false },
+  F: { desc: "Thumb and index finger touch at the tips to form an O-shaped circle. Middle, ring, and pinky extend straight up, spread apart. Palm faces forward.", motion: false },
+  G: { desc: "Middle, ring, and pinky curled into palm. Index finger extended straight, pointing sideways (away from your body). Thumb extended parallel to index, directly above it. Index and thumb do NOT touch. Palm faces you.", motion: false },
+  H: { desc: "Ring and pinky curled into palm. Thumb folded across the curled ring and pinky. Index and middle fingers extended straight, held together (touching), pointing sideways away from your body. Palm faces you.", motion: false },
+  I: { desc: "Index, middle, and ring fingers curled down into palm. Thumb folded across those three. Pinky finger extended straight up. Palm faces forward.", motion: false },
+  J: { desc: "Start in the I handshape (pinky up, others curled), then twist your wrist — pinky traces the shape of a J in the air.", motion: true },
+  K: { desc: "Ring and pinky curled into palm. Index extended straight up. Middle finger extended upward but angled forward. Thumb pressed against the base of the middle finger, between index and middle. Palm faces forward.", motion: false },
+  L: { desc: "Middle, ring, pinky curled into palm. Index extended straight up. Thumb extended straight OUT to the side at a 90° angle from the index — forming a literal L shape. Palm faces forward.", motion: false },
+  M: { desc: "Pinky curled tightly. Thumb folded across the palm, tucked under. Index, middle, and ring fingers fold DOWN OVER the thumb — so three fingers cover the thumb. Palm faces forward.", motion: false },
+  N: { desc: "Ring and pinky curled tightly. Thumb folded across the palm, tucked under. Index and middle fingers fold DOWN OVER the thumb — so two fingers cover the thumb. Palm faces forward.", motion: false },
+  O: { desc: "All four fingers curve in and touch the thumb at their tips, forming a round O shape. Fingers stay together (not spread). Palm faces sideways.", motion: false },
+  P: { desc: "Ring and pinky curled into palm. Index extended forward. Middle finger extended forward and down, at 90° to index. Thumb touches the middle knuckle of the middle finger. Whole hand rotated so palm faces down and middle finger points toward the floor.", motion: false },
+  Q: { desc: "Middle, ring, pinky curled into palm. Index and thumb both extended, parallel to each other, NOT touching. Whole hand rotated so index and thumb point DOWNWARD toward the floor. Palm faces you.", motion: false },
+  R: { desc: "Ring and pinky curled into palm. Thumb folded across them. Index extended up, middle extended up, then CROSS middle in FRONT of index (index is behind middle). Palm faces forward.", motion: false },
+  S: { desc: "Closed fist: all four fingers curled tightly into palm. Thumb wraps across the FRONT of the curled fingers, covering them. Palm faces forward.", motion: false },
+  T: { desc: "Middle, ring, pinky curled into palm. Thumb tucked UP BETWEEN the index and middle fingers — thumb tip pokes up from between them. Index curls down and over the thumb. Palm faces forward.", motion: false },
+  U: { desc: "Ring and pinky curled into palm. Thumb folded across them. Index and middle fingers extended straight up, pressed TOGETHER (touching side by side). Palm faces forward.", motion: false },
+  V: { desc: "Ring and pinky curled into palm. Thumb folded across them. Index and middle fingers extended straight up, clearly SPREAD APART forming a V (peace sign). Palm faces forward.", motion: false },
+  W: { desc: "Pinky curled into palm. Thumb folded across the pinky. Index, middle, and ring fingers all extended straight up, spread apart. Palm faces forward.", motion: false },
+  X: { desc: "Middle, ring, pinky curled tightly into palm. Thumb across them. Index finger extended then bent sharply at the middle knuckle — forming a HOOK shape. Palm faces forward.", motion: false },
+  Y: { desc: "Index, middle, and ring fingers curled tightly into palm. Thumb extended out to one side. Pinky extended out to the other side. Looks like the 'hang loose' / 'shaka' hand. Palm faces forward.", motion: false },
+  Z: { desc: "Only index finger extended (all others curled). Draw the shape of the letter Z in the air with your index finger — three straight strokes.", motion: true },
+};
+
+// ─── HAND ILLUSTRATIONS (simple stylized SVGs; drawn geometrically per letter) ───
+// These are minimal, schematic representations — not photos — matching the ActionCensus aesthetic.
+// They focus on showing the FINGER CONFIGURATION clearly.
+function handSvg(letter) {
+  // base palm + 5 finger slots. We define each letter by which fingers are EXTENDED vs CURLED,
+  // and thumb style. We draw simple rounded paths representing the hand shape.
+  const s = LETTER_SHAPES[letter] || LETTER_SHAPES.A;
+  const STROKE = "rgba(255,255,255,0.85)";
+  const FILL = "rgba(255,255,255,0.08)";
+  const MUTED = "rgba(255,255,255,0.35)";
+
+  // Canvas 200x200
+  const parts = [];
+  // Palm base
+  parts.push(`<rect x="68" y="110" width="64" height="70" rx="22" ry="26" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  // Wrist / forearm indicator
+  parts.push(`<rect x="80" y="170" width="40" height="18" rx="8" fill="${MUTED}" opacity="0.5"/>`);
+
+  // Fingers: rendered based on s.fingers — [index, middle, ring, pinky]
+  // Each finger: { state: 'up'|'down'|'bent'|'hook'|'side', extra?: 'cross' }
+  const fingerX = [75, 90, 108, 125]; // middle, ring etc. base X (flipped horizontally if needed)
+  const fingerNames = ['index', 'middle', 'ring', 'pinky'];
+  const fingerBaseX = { index: 78, middle: 94, ring: 110, pinky: 126 };
+
+  function finger(name, st, extra) {
+    const baseX = fingerBaseX[name];
+    const baseY = 112;
+    const w = name === 'pinky' ? 12 : 14;
+    if (st === 'up') {
+      return `<rect x="${baseX - w/2}" y="${baseY - 50}" width="${w}" height="58" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`;
+    }
+    if (st === 'short_up') {
+      // pinky shorter
+      return `<rect x="${baseX - w/2}" y="${baseY - 40}" width="${w}" height="48" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`;
+    }
+    if (st === 'down') {
+      // curled: small rounded rect on palm
+      return `<rect x="${baseX - w/2}" y="${baseY - 4}" width="${w}" height="22" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2" stroke-dasharray="1 0"/>`;
+    }
+    if (st === 'bent' || st === 'hook') {
+      // hook shape for X — extends up ~25 then bends
+      return `<path d="M ${baseX-w/2} ${baseY+10} L ${baseX-w/2} ${baseY-20} Q ${baseX-w/2} ${baseY-30} ${baseX+w/2} ${baseY-24} L ${baseX+w/2} ${baseY+10} Z"
+              fill="${FILL}" stroke="${STROKE}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    }
+    if (st === 'side') {
+      // pointing to right — horizontal finger
+      return `<rect x="${baseX - w/2 + 20}" y="${baseY - 6}" width="46" height="${w}" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`;
+    }
+    if (st === 'partial_curl') {
+      return `<rect x="${baseX - w/2}" y="${baseY - 30}" width="${w}" height="38" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`;
+    }
+    if (st === 'fwd') {
+      // like K middle finger — up but forward
+      return `<rect x="${baseX - w/2 + 8}" y="${baseY - 36}" width="${w}" height="44" rx="6" transform="rotate(-20 ${baseX+8} ${baseY-14})" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`;
+    }
+    return '';
+  }
+
+  for (const f of fingerNames) {
+    parts.push(finger(f, s.fingers[f] || 'down', s.extras && s.extras[f]));
+  }
+
+  // Thumb
+  if (s.thumb === 'side_up') {
+    // thumb straight up on the left of palm
+    parts.push(`<rect x="54" y="120" width="13" height="42" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  } else if (s.thumb === 'side_out') {
+    // L: 90 degrees out horizontally
+    parts.push(`<rect x="20" y="115" width="46" height="13" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  } else if (s.thumb === 'across') {
+    parts.push(`<rect x="72" y="126" width="50" height="12" rx="5" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  } else if (s.thumb === 'on_top') {
+    parts.push(`<rect x="72" y="108" width="48" height="12" rx="5" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  } else if (s.thumb === 'tuck_under_3') {
+    parts.push(`<rect x="82" y="148" width="28" height="10" rx="4" fill="${MUTED}" stroke="${STROKE}" stroke-width="1.5" stroke-dasharray="3 2"/>`);
+    parts.push(`<text x="100" y="172" font-family="JetBrains Mono" font-size="8" fill="${MUTED}" text-anchor="middle">thumb under 3</text>`);
+  } else if (s.thumb === 'tuck_under_2') {
+    parts.push(`<rect x="78" y="148" width="22" height="10" rx="4" fill="${MUTED}" stroke="${STROKE}" stroke-width="1.5" stroke-dasharray="3 2"/>`);
+    parts.push(`<text x="100" y="172" font-family="JetBrains Mono" font-size="8" fill="${MUTED}" text-anchor="middle">thumb under 2</text>`);
+  } else if (s.thumb === 'poke_between') {
+    parts.push(`<rect x="82" y="102" width="12" height="18" rx="5" fill="${FILL}" stroke="${STROKE}" stroke-width="2"/>`);
+  } else if (s.thumb === 'curved_c') {
+    parts.push(`<path d="M 58 120 Q 42 140 58 170" fill="none" stroke="${STROKE}" stroke-width="10" stroke-linecap="round"/>`);
+  } else if (s.thumb === 'pinch_index') {
+    // meeting index — only valid for F/O/D/E
+    parts.push(`<path d="M 60 125 Q 72 115 80 120" fill="none" stroke="${STROKE}" stroke-width="10" stroke-linecap="round"/>`);
+  } else if (s.thumb === 'pinch_middle') {
+    parts.push(`<path d="M 60 125 Q 80 115 96 120" fill="none" stroke="${STROKE}" stroke-width="9" stroke-linecap="round"/>`);
+  } else if (s.thumb === 'between_i_m') {
+    // K — thumb pokes between index and middle fingertips
+    parts.push(`<rect x="82" y="80" width="12" height="28" rx="5" fill="${FILL}" stroke="${STROKE}" stroke-width="2"/>`);
+  } else if (s.thumb === 'horizontal_with_index') {
+    parts.push(`<rect x="80" y="108" width="32" height="12" rx="5" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  } else if (s.thumb === 'touch_pinky') {
+    parts.push(`<rect x="118" y="124" width="18" height="12" rx="5" fill="${FILL}" stroke="${STROKE}" stroke-width="2"/>`);
+  } else if (s.thumb === 'curled_in') {
+    parts.push(`<circle cx="78" cy="135" r="8" fill="${MUTED}" stroke="${STROKE}" stroke-width="1.5"/>`);
+  } else {
+    // side (default — A, S default)
+    parts.push(`<rect x="52" y="120" width="14" height="38" rx="6" fill="${FILL}" stroke="${STROKE}" stroke-width="2.5"/>`);
+  }
+
+  // Motion arrow for J/Z
+  if (letter === 'J') {
+    parts.push(`<path d="M 135 70 Q 148 100 130 120 L 114 108" fill="none" stroke="${MUTED}" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" marker-end="url(#arrowM)"/>`);
+  } else if (letter === 'Z') {
+    parts.push(`<path d="M 40 55 L 120 55 L 40 110 L 120 110" fill="none" stroke="${MUTED}" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" marker-end="url(#arrowM)"/>`);
+  }
+
+  const defs = `<defs><marker id="arrowM" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="${MUTED}"/></marker></defs>`;
+
+  // Letter watermark in background
+  const watermark = `<text x="100" y="48" font-family="JetBrains Mono" font-weight="700" font-size="42" fill="rgba(255,255,255,0.05)" text-anchor="middle">${letter}</text>`;
+
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    ${defs}${watermark}${parts.join('\n')}
+  </svg>`;
+}
+
+// Shape specs per letter (for the illustration)
+const LETTER_SHAPES = {
+  A: { fingers: { index:'down', middle:'down', ring:'down', pinky:'down' }, thumb:'side_up' },
+  B: { fingers: { index:'up', middle:'up', ring:'up', pinky:'up' }, thumb:'across' },
+  C: { fingers: { index:'partial_curl', middle:'partial_curl', ring:'partial_curl', pinky:'partial_curl' }, thumb:'curved_c' },
+  D: { fingers: { index:'up', middle:'down', ring:'down', pinky:'down' }, thumb:'pinch_middle' },
+  E: { fingers: { index:'down', middle:'down', ring:'down', pinky:'down' }, thumb:'across' },
+  F: { fingers: { index:'down', middle:'up', ring:'up', pinky:'up' }, thumb:'pinch_index' },
+  G: { fingers: { index:'side', middle:'down', ring:'down', pinky:'down' }, thumb:'horizontal_with_index' },
+  H: { fingers: { index:'side', middle:'side', ring:'down', pinky:'down' }, thumb:'across' },
+  I: { fingers: { index:'down', middle:'down', ring:'down', pinky:'short_up' }, thumb:'across' },
+  J: { fingers: { index:'down', middle:'down', ring:'down', pinky:'short_up' }, thumb:'across' },
+  K: { fingers: { index:'up', middle:'fwd', ring:'down', pinky:'down' }, thumb:'between_i_m' },
+  L: { fingers: { index:'up', middle:'down', ring:'down', pinky:'down' }, thumb:'side_out' },
+  M: { fingers: { index:'down', middle:'down', ring:'down', pinky:'down' }, thumb:'tuck_under_3' },
+  N: { fingers: { index:'down', middle:'down', ring:'down', pinky:'down' }, thumb:'tuck_under_2' },
+  O: { fingers: { index:'partial_curl', middle:'partial_curl', ring:'partial_curl', pinky:'partial_curl' }, thumb:'pinch_middle' },
+  P: { fingers: { index:'fwd', middle:'fwd', ring:'down', pinky:'down' }, thumb:'between_i_m' },
+  Q: { fingers: { index:'fwd', middle:'down', ring:'down', pinky:'down' }, thumb:'horizontal_with_index' },
+  R: { fingers: { index:'up', middle:'up', ring:'down', pinky:'down' }, thumb:'across', extras:{ cross:true } },
+  S: { fingers: { index:'down', middle:'down', ring:'down', pinky:'down' }, thumb:'on_top' },
+  T: { fingers: { index:'down', middle:'down', ring:'down', pinky:'down' }, thumb:'poke_between' },
+  U: { fingers: { index:'up', middle:'up', ring:'down', pinky:'down' }, thumb:'across' },
+  V: { fingers: { index:'up', middle:'up', ring:'down', pinky:'down' }, thumb:'across' },
+  W: { fingers: { index:'up', middle:'up', ring:'up', pinky:'down' }, thumb:'touch_pinky' },
+  X: { fingers: { index:'bent', middle:'down', ring:'down', pinky:'down' }, thumb:'curled_in' },
+  Y: { fingers: { index:'down', middle:'down', ring:'down', pinky:'short_up' }, thumb:'side_out' },
+  Z: { fingers: { index:'up', middle:'down', ring:'down', pinky:'down' }, thumb:'across' },
+};
+
+// ─── GEOMETRY HELPERS ─────────────────────────────────────────────────────
+function dist(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z||0) - (b.z||0);
+  return Math.hypot(dx, dy, dz);
+}
+function dist2d(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function sub(a, b) { return { x: a.x - b.x, y: a.y - b.y, z: (a.z||0) - (b.z||0) }; }
+function norm(v) {
+  const m = Math.hypot(v.x, v.y, v.z || 0);
+  return m > 0 ? { x: v.x/m, y: v.y/m, z: (v.z||0)/m } : { x:0, y:0, z:0 };
+}
+function dot(a, b) { return a.x*b.x + a.y*b.y + (a.z||0)*(b.z||0); }
+function angleBetween(a, b) {
+  const d = Math.max(-1, Math.min(1, dot(norm(a), norm(b))));
+  return Math.acos(d);
+}
+// Angle at point b, formed by segments a-b and c-b, in radians.
+function jointAngle(a, b, c) {
+  const v1 = sub(a, b), v2 = sub(c, b);
+  return angleBetween(v1, v2);
+}
+
+// Compute a normalized local frame anchored at wrist → middle_MCP (finger 9)
+// to make all features scale/rotation-invariant.
+function normalizeLandmarks(lm) {
+  const wrist = lm[0];
+  const midMcp = lm[9];
+  // Palm length for scale
+  const palmLen = dist(wrist, midMcp) || 1e-6;
+  // Up vector (wrist→middle-MCP), rotated so hand points "up"
+  const up = norm(sub(midMcp, wrist));
+  // Side vector: from pinky_MCP (17) to index_MCP (5), gives palm horizontal
+  const side = norm(sub(lm[5], lm[17]));
+  // Orthogonalize a 2D basis from (side, up) in image plane
+  // For simplicity, we just use up and side directly (in 2D) to project.
+  // Out-of-plane normal for palm-facing detection:
+  const v1 = sub(lm[5], wrist);
+  const v2 = sub(lm[17], wrist);
+  const normal = {
+    x: v1.y*v2.z - v1.z*v2.y,
+    y: v1.z*v2.x - v1.x*v2.z,
+    z: v1.x*v2.y - v1.y*v2.x,
+  };
+  // Normalize each landmark relative to wrist, scale by palm length, project into (side, up)
+  const norm2d = lm.map(p => {
+    const r = sub(p, wrist);
+    // Project onto side (x axis) and up (y axis) in image plane
+    const u = (r.x * side.x + r.y * side.y) / palmLen;
+    const v = (r.x * up.x + r.y * up.y) / palmLen;
+    return { x: u, y: v, z: (p.z || 0) / palmLen };
+  });
+  return { norm: norm2d, palmLen, up, side, normal };
+}
+
+// Curl = joint angle at PIP + MCP approximation for a finger (MCP, PIP, DIP, TIP indices)
+function fingerCurl(lm, mcp, pip, dip, tip) {
+  const a1 = jointAngle(lm[0], lm[mcp], lm[pip]);      // wrist-MCP-PIP bend
+  const a2 = jointAngle(lm[mcp], lm[pip], lm[dip]);    // MCP-PIP-DIP
+  const a3 = jointAngle(lm[pip], lm[dip], lm[tip]);    // PIP-DIP-TIP
+  // When finger is straight, a2 & a3 ≈ π (180°), when curled they go toward 0.
+  // We return "curl" as deviation from straight: 0=straight, large=curled
+  const curl = (Math.PI - a2) + (Math.PI - a3);
+  return { curl, mcpToPip: a1, pipDip: a2, dipTip: a3 };
+}
+
+// ─── FEATURE EXTRACTION ────────────────────────────────────────────────────
+function extractFeatures(rawLm, handedness, leftHandedUser) {
+  const { norm: nlm, palmLen, up, side, normal } = normalizeLandmarks(rawLm);
+
+  // Curls for all 5 fingers
+  const thumb  = fingerCurl(rawLm, 1, 2, 3, 4);
+  const index  = fingerCurl(rawLm, 5, 6, 7, 8);
+  const middle = fingerCurl(rawLm, 9, 10, 11, 12);
+  const ring   = fingerCurl(rawLm, 13, 14, 15, 16);
+  const pinky  = fingerCurl(rawLm, 17, 18, 19, 20);
+
+  // "Extended" = curl < threshold. curl is cumulative PIP+DIP bend deviation; straight ≈ 0, fist ≈ 3+.
+  // Tuned: a straight finger's curl should be < 0.6. A slightly bent finger (C shape) ~ 1.5. A fist ≥ 2.6.
+  const ext = {
+    thumb:  thumb.curl  < 1.0,
+    index:  index.curl  < 0.8,
+    middle: middle.curl < 0.8,
+    ring:   ring.curl   < 0.9,
+    pinky:  pinky.curl  < 0.9,
+  };
+  const curled = {
+    thumb:  thumb.curl  > 1.5,
+    index:  index.curl  > 2.2,
+    middle: middle.curl > 2.2,
+    ring:   ring.curl   > 2.2,
+    pinky:  pinky.curl  > 2.2,
+  };
+
+  // Spread between index and middle (tip-to-tip distance in normalized space)
+  const spreadIM = dist2d(nlm[8], nlm[12]);
+  // Spread thumb-index
+  const spreadTI = dist2d(nlm[4], nlm[8]);
+  // Tip-to-tip distances (pinch detection)
+  const thumbIndexTip = dist2d(nlm[4], nlm[8]);
+  const thumbMiddleTip = dist2d(nlm[4], nlm[12]);
+
+  // Thumb position relative to fingers (for M/N/T/S)
+  // nlm[4] is thumb tip. Compare its Y (up axis) and X (side axis) to MCPs.
+  // Use index_MCP_y (nlm[5].y) as a reference.
+  const thumbTipY = nlm[4].y; // + is up toward fingers
+  const thumbTipX = nlm[4].x; // + toward pinky direction (because side vec pinky→index means pinky_mcp origin)
+  //   Actually our `side` is norm(sub(lm[5], lm[17])) — so +x points toward index side, -x toward pinky.
+
+  // The 4 MCP y values (fingers'  bases)
+  const mcpY = {
+    index: nlm[5].y, middle: nlm[9].y, ring: nlm[13].y, pinky: nlm[17].y,
+  };
+  // Fingertip Y (when curled, they should come back down toward palm)
+  const tipY = { index: nlm[8].y, middle: nlm[12].y, ring: nlm[16].y, pinky: nlm[20].y };
+  // PIPs
+  const pipY = { index: nlm[6].y, middle: nlm[10].y, ring: nlm[14].y, pinky: nlm[18].y };
+
+  // Palm-facing camera: check sign of normal z. If normal.z < 0 (points toward camera), palm faces camera.
+  // MediaPipe uses image coords with y down; z is camera-relative.
+  // Use handedness (MediaPipe reports "Left" or "Right" based on mirror-flipped image).
+  // For our UI (video is mirrored in CSS), a right-handed user's physical right hand is reported as "Left" by default.
+  // So: if user is right-handed (default), they use their physical right hand → MediaPipe reports "Left".
+  const hl = handedness && handedness[0] ? handedness[0].categoryName : 'Right';
+  // palmFacing approximation: use cross product sign
+  const palmFacing = normal.z < 0;
+
+  // Crossing detection for R: index tip x vs middle tip x swapped compared to MCPs
+  const indexMcpX = nlm[5].x, middleMcpX = nlm[9].x;
+  const indexTipX = nlm[8].x, middleTipX = nlm[12].x;
+  const mcpIndexIsToRight = indexMcpX > middleMcpX;
+  const tipIndexIsToRight = indexTipX > middleTipX;
+  const crossed = mcpIndexIsToRight !== tipIndexIsToRight && ext.index && ext.middle;
+
+  // Thumb zone for M/N/T/S — where thumb tip sits relative to curled fingers
+  // thumb_tip.x in (side) axis compared to finger MCPs x
+  // In our norm frame: +x goes pinky→index direction.
+  // Get thumb tip x relative to palm center.
+  const palmCenterX = (nlm[5].x + nlm[17].x) / 2;
+  const thumbRelX = thumbTipX - palmCenterX;
+  // thumb_tip_zone classification based on Y (vertical wrt palm) AND X
+  // On top (S): thumb tip y > middle_mcp y (sitting up on top of fists — in our frame higher y = up = toward fingers)
+  // Poking between (T): thumb tip x near index-middle MCP x AND y near MCPs
+  // Tucked under 3 (M): thumb tip buried behind/below the curled fingers (low y, between pinky-ring range)
+  // Tucked under 2 (N): thumb tip between middle-ring x range, low y
+  // Side (A): thumb tip x beyond index MCP x (on the outer side, low y)
+
+  // Thumb zones for M/N/T/S — critical for discriminating similar fist-shapes.
+  // In our normalized frame: +x goes pinky→index; +y goes wrist→midMcp (up toward fingers).
+  // So pinky_mcp.x < 0, index_mcp.x > 0 (roughly).
+  // MCP y values are all near ~1.0 (top of palm).
+  //
+  // S (thumb on TOP/front of curled fingers): thumb_tip.y >= MCP line AND x lies WITHIN the fist
+  //   (between pinky_mcp.x and index_mcp.x). The x-constraint is critical to distinguish S from A:
+  //   A's thumb points UP on the OUTSIDE (radial side), so thumb_tip.x is BEYOND index_mcp.x.
+  //   S's thumb wraps ACROSS the front, so thumb_tip.x is INSIDE the fist's x-range.
+  const fistMinX = Math.min(nlm[5].x, nlm[17].x);
+  const fistMaxX = Math.max(nlm[5].x, nlm[17].x);
+  const isOnTopOfFist = thumbTipY > mcpY.middle - 0.05
+                     && thumbTipX > fistMinX - 0.05
+                     && thumbTipX < fistMaxX + 0.02;
+  //
+  // T (thumb pokes between index and middle fingertips): thumb_tip is above MCP line
+  //   AND x is between middle_mcp.x and index_mcp.x.
+  const isBetweenIM = thumbTipX > Math.min(nlm[9].x, nlm[5].x) - 0.05
+                   && thumbTipX < Math.max(nlm[9].x, nlm[5].x) + 0.05
+                   && thumbTipY > mcpY.middle - 0.15
+                   && thumbTipY < mcpY.middle + 0.35;
+  //
+  // M (thumb tucked under 3 fingers): thumb tip is BELOW MCP line (y < mcpY),
+  //   AND x lies between pinky_mcp.x and ring_mcp.x range (pinky side).
+  const isTuckedUnder3 = thumbTipY < mcpY.ring - 0.02
+                      && thumbTipX < nlm[13].x + 0.02
+                      && thumbTipX > nlm[17].x - 0.15;
+  //
+  // N (thumb tucked under 2 fingers): thumb tip BELOW MCP line, x between ring_mcp.x and middle_mcp.x.
+  const isTuckedUnder2 = thumbTipY < mcpY.middle - 0.02
+                      && thumbTipX > nlm[13].x - 0.02
+                      && thumbTipX < nlm[9].x + 0.05;
+  //
+  // A (thumb on radial/index side of fist, roughly vertical): thumb_tip.x > index_mcp.x (beyond index side).
+  const isSideOfFist = thumbTipX > nlm[5].x - 0.02;
+
+  // Thumb-out angle (for L detection)
+  const thumbVec = norm(sub(nlm[4], nlm[2]));
+  const indexVec = ext.index ? norm(sub(nlm[8], nlm[5])) : { x:0, y:1, z:0 };
+  const thumbIndexAngle = Math.acos(Math.max(-1, Math.min(1, dot(thumbVec, indexVec))));
+
+  // Overall hand orientation: up vector direction in image (for G/H and P/Q distinctions)
+  // up vector from wrist to middle MCP — angle in image plane
+  // up is already normalized; we can compute its angle wrt "world up" (-y in image space)
+  // Actually our image y is flipped at video level; just use raw wrist→midMcp:
+  const rawUp = norm(sub(rawLm[9], rawLm[0]));
+  // image y is down-positive; so rawUp.y < 0 means hand pointing up in image.
+  const pointingUp = rawUp.y < -0.3;   // strongly up
+  const pointingSide = Math.abs(rawUp.x) > Math.abs(rawUp.y) * 1.2; // mostly horizontal
+  const pointingDown = rawUp.y > 0.3;
+
+  return {
+    curls: { thumb: thumb.curl, index: index.curl, middle: middle.curl, ring: ring.curl, pinky: pinky.curl },
+    ext, curled,
+    spreadIM, spreadTI, thumbIndexTip, thumbMiddleTip,
+    thumbTipX, thumbTipY, palmCenterX, thumbRelX,
+    mcpY, pipY, tipY,
+    palmFacing, crossed, thumbIndexAngle,
+    isOnTopOfFist, isBetweenIM, isTuckedUnder3, isTuckedUnder2, isSideOfFist,
+    pointingUp, pointingSide, pointingDown,
+    handedness: hl,
+    palmLen,
+    nlm,
+    rawLm,
+  };
+}
+
+// ─── CLASSIFIER ────────────────────────────────────────────────────────────
+// For every frame, compute a confidence score in [0, 1] per letter.
+// Higher = better match. We rank-choose the top letter.
+// Each rule uses "soft" checks: closer to ideal = higher score.
+
+function sigmoid(x, center = 0, k = 8) { return 1 / (1 + Math.exp(-k * (x - center))); }
+// Smooth boolean: returns in [0,1]
+function soft(condition) { return condition ? 1 : 0; }
+function softInRange(v, lo, hi, margin = 0.15) {
+  if (v >= lo && v <= hi) return 1;
+  if (v < lo) return Math.max(0, 1 - (lo - v) / margin);
+  return Math.max(0, 1 - (v - hi) / margin);
+}
+function softLessThan(v, t, margin = 0.2) {
+  if (v <= t) return 1;
+  return Math.max(0, 1 - (v - t) / margin);
+}
+function softGreaterThan(v, t, margin = 0.2) {
+  if (v >= t) return 1;
+  return Math.max(0, 1 - (t - v) / margin);
+}
+
+function scoreLetter(letter, f) {
+  const c = f.curls, ext = f.ext, curled = f.curled;
+
+  switch (letter) {
+    case 'A': {
+      // A: fist with thumb resting alongside (radial side, pointing up)
+      const fist = (softGreaterThan(c.index, 1.4) + softGreaterThan(c.middle, 1.4) + softGreaterThan(c.ring, 1.4) + softGreaterThan(c.pinky, 1.4)) / 4;
+      const thumbSide = soft(f.isSideOfFist);
+      const thumbNotTop = soft(!f.isOnTopOfFist);
+      const thumbStraight = softLessThan(c.thumb, 1.3);
+      return fist * 0.45 + thumbSide * 0.25 + thumbNotTop * 0.18 + thumbStraight * 0.12;
+    }
+    case 'B': {
+      // B: all four fingers UP & together (flat palm), thumb folded across palm
+      const allUp = (soft(ext.index) + soft(ext.middle) + soft(ext.ring) + soft(ext.pinky)) / 4;
+      const together = softLessThan(f.spreadIM, 0.25);
+      const thumbAcross = soft(!f.isSideOfFist);
+      const pointingUp = soft(f.pointingUp);
+      return allUp * 0.50 + together * 0.15 + thumbAcross * 0.20 + pointingUp * 0.15;
+    }
+    case 'C': {
+      // partial curl on all, thumb curved, big opening between thumb and index
+      const partial = (softInRange(c.index, 0.7, 1.7, 0.3) + softInRange(c.middle, 0.7, 1.7, 0.3)
+                     + softInRange(c.ring, 0.7, 1.7, 0.3) + softInRange(c.pinky, 0.7, 1.7, 0.3)) / 4;
+      const thumbPartial = softInRange(c.thumb, 0.5, 1.5, 0.3);
+      // Gap between thumb tip and index tip — C shape has gap, O does not
+      const hasGap = softGreaterThan(f.thumbIndexTip, 0.35);
+      return partial * 0.55 + thumbPartial * 0.2 + hasGap * 0.25;
+    }
+    case 'D': {
+      // D: index UP, thumb touches middle fingertip (forming a loop), ring+pinky curled
+      const indexUp = soft(ext.index);
+      const middleCurled = softGreaterThan(c.middle, 1.2);
+      const rpCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      // Loop: thumb tip close to middle tip
+      const loopClosed = softLessThan(f.thumbMiddleTip, 0.30);
+      const pointingUp = soft(f.pointingUp);
+      return indexUp * 0.28 + middleCurled * 0.15 + rpCurled * 0.18 + loopClosed * 0.27 + pointingUp * 0.12;
+    }
+    case 'E': {
+      // all fingers curled, fingertips DOWN against palm and meeting thumb
+      const allCurled = (softGreaterThan(c.index, 1.4) + softGreaterThan(c.middle, 1.4) + softGreaterThan(c.ring, 1.4) + softGreaterThan(c.pinky, 1.4)) / 4;
+      // E: tips curl down to meet thumb. Thumb is across.
+      // Tip y should be near or below MCP y (not going up past PIP)
+      const tipsDown = (softLessThan(f.tipY.index - f.mcpY.index, 0.1) + softLessThan(f.tipY.middle - f.mcpY.middle, 0.1)) / 2;
+      const thumbAcrossOrDown = soft(!f.isOnTopOfFist) * soft(!f.isSideOfFist || f.thumbRelX < 0.1);
+      return allCurled * 0.45 + tipsDown * 0.35 + thumbAcrossOrDown * 0.2;
+    }
+    case 'F': {
+      // F: thumb + index pinch into a circle; middle, ring, pinky extended UP
+      const pinched = softLessThan(f.thumbIndexTip, 0.22);
+      const mrp_up = (soft(ext.middle) + soft(ext.ring) + soft(ext.pinky)) / 3;
+      const pointingUp = soft(f.pointingUp);
+      return pinched * 0.48 + mrp_up * 0.40 + pointingUp * 0.12;
+    }
+    case 'G': {
+      // G: index + thumb both extended horizontally (pointing sideways), others curled
+      const indexUp = soft(ext.index);
+      const othersCurled = (softGreaterThan(c.middle, 1.2) + softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 3;
+      const sideways = soft(f.pointingSide);
+      const thumbExt = soft(ext.thumb);
+      return indexUp * 0.30 + othersCurled * 0.22 + sideways * 0.28 + thumbExt * 0.20;
+    }
+    case 'H': {
+      // H: index + middle together, extended (canonically sideways but tolerant of upward)
+      const twoUp = soft(ext.index && ext.middle);
+      const twoTogether = softLessThan(f.spreadIM, 0.25);
+      const sideways = soft(f.pointingSide);
+      const othersCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      const notCrossed = soft(!f.crossed);
+      return twoUp * 0.32 + twoTogether * 0.22 + sideways * 0.16 + othersCurled * 0.20 + notCrossed * 0.10;
+    }
+    case 'I': {
+      // I: pinky UP, all others curled, pointing up
+      const pinkyUp = soft(ext.pinky);
+      const imrCurled = (softGreaterThan(c.index, 1.3) + softGreaterThan(c.middle, 1.3) + softGreaterThan(c.ring, 1.3)) / 3;
+      const pointingUp = soft(f.pointingUp);
+      const thumbNotOut = soft(!ext.thumb);  // vs Y which has thumb out
+      return pinkyUp * 0.35 + imrCurled * 0.30 + pointingUp * 0.15 + thumbNotOut * 0.20;
+    }
+    case 'J': {
+      // same pose as I — the motion is detected elsewhere. Base score = partial I-pose.
+      const pinkyUp = soft(ext.pinky);
+      const imrCurled = (softGreaterThan(c.index, 1.3) + softGreaterThan(c.middle, 1.3) + softGreaterThan(c.ring, 1.3)) / 3;
+      return (pinkyUp * 0.55 + imrCurled * 0.45) * 0.6; // cap at 0.6 — motion detector boosts to 1
+    }
+    case 'K': {
+      // K: index up, middle up, thumb extended into the V between them.
+      // The unique cue is thumb tip sitting near/inside the index-middle split (vs V which has no thumb there).
+      const twoUp = soft(ext.index && ext.middle);
+      const spread = softGreaterThan(f.spreadIM, 0.22);
+      const othersCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      const thumbExt = soft(ext.thumb);
+      const pointingUp = soft(f.pointingUp);
+      // Thumb tip should be HIGH (not tucked) and within the X-range of index and middle MCPs
+      const thumbInSplit = soft(f.thumbTipY > f.mcpY.middle - 0.1)
+                        * softLessThan(Math.abs(f.thumbTipX - (f.nlm[5].x + f.nlm[9].x)/2), 0.35);
+      return twoUp * 0.28 + spread * 0.12 + othersCurled * 0.15 + thumbExt * 0.15 + thumbInSplit * 0.20 + pointingUp * 0.10;
+    }
+    case 'L': {
+      // L: index UP, thumb OUT SIDEWAYS forming an L-shape. Rest curled.
+      // The unambiguous cue is: index extended vertically, thumb extended horizontally (large separation).
+      const indexUp = soft(ext.index);
+      const thumbOut = soft(ext.thumb);
+      // Wide angle tolerance: real L's are anywhere from ~55° to ~120°
+      const rightAngle = softInRange(f.thumbIndexAngle, 0.9, 2.1, 0.4);
+      // Large spatial separation between thumb tip and index tip (they form the L corners)
+      const bigSpread = softGreaterThan(f.spreadTI, 0.35);
+      // Only require 2 of 3 others curled — middle sometimes partially extended in natural L
+      const othersCurled = (softGreaterThan(c.middle, 1.2) + softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 3;
+      return indexUp * 0.28 + thumbOut * 0.18 + rightAngle * 0.20 + bigSpread * 0.18 + othersCurled * 0.16;
+    }
+    case 'M': {
+      // M: fist with thumb tucked under 3 fingers (tip pokes out between ring-pinky or under pinky)
+      const fist = (softGreaterThan(c.index, 1.4) + softGreaterThan(c.middle, 1.4) + softGreaterThan(c.ring, 1.4) + softGreaterThan(c.pinky, 1.4)) / 4;
+      const tuckedUnder3 = soft(f.isTuckedUnder3);
+      const notOnTop = soft(!f.isOnTopOfFist);
+      const notSide = soft(!f.isSideOfFist);
+      return fist * 0.35 + tuckedUnder3 * 0.45 + notOnTop * 0.10 + notSide * 0.10;
+    }
+    case 'N': {
+      // N: fist with thumb tucked under 2 fingers (tip between ring-middle)
+      const fist = (softGreaterThan(c.index, 1.4) + softGreaterThan(c.middle, 1.4) + softGreaterThan(c.ring, 1.4) + softGreaterThan(c.pinky, 1.4)) / 4;
+      const tuckedUnder2 = soft(f.isTuckedUnder2);
+      const notOnTop = soft(!f.isOnTopOfFist);
+      const notSide = soft(!f.isSideOfFist);
+      return fist * 0.35 + tuckedUnder2 * 0.45 + notOnTop * 0.10 + notSide * 0.10;
+    }
+    case 'O': {
+      // all fingers partially curled to meet thumb (tight loop)
+      const partial = (softInRange(c.index, 0.8, 1.8, 0.3) + softInRange(c.middle, 0.8, 1.8, 0.3)
+                     + softInRange(c.ring, 0.8, 1.8, 0.3) + softInRange(c.pinky, 0.8, 1.8, 0.3)) / 4;
+      const tightLoop = softLessThan(f.thumbIndexTip, 0.25);
+      const noFingerExtendedStraight = soft(!ext.index && !ext.middle && !ext.ring && !ext.pinky);
+      return partial * 0.4 + tightLoop * 0.4 + noFingerExtendedStraight * 0.2;
+    }
+    case 'P': {
+      // P: K-shape but pointing down (index + middle extended forward/down, thumb between)
+      const twoExt = soft(ext.index && ext.middle);
+      const spread = softGreaterThan(f.spreadIM, 0.18);
+      const othersCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      const pointingDown = soft(f.pointingDown);
+      return twoExt * 0.28 + spread * 0.14 + othersCurled * 0.18 + pointingDown * 0.40;
+    }
+    case 'Q': {
+      // Q: G-shape but pointing down (index + thumb extended, hand rotated so they point down)
+      const indexUp = soft(ext.index);
+      const othersCurled = (softGreaterThan(c.middle, 1.2) + softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 3;
+      const pointingDown = soft(f.pointingDown);
+      const thumbExt = soft(ext.thumb);
+      return indexUp * 0.27 + othersCurled * 0.18 + pointingDown * 0.40 + thumbExt * 0.15;
+    }
+    case 'R': {
+      // R: index + middle crossed (one in front of the other). Unique among letters.
+      const twoUp = soft(ext.index && ext.middle);
+      const othersCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      const isCrossed = soft(f.crossed);
+      const pointingUp = soft(f.pointingUp);
+      return twoUp * 0.28 + othersCurled * 0.15 + isCrossed * 0.45 + pointingUp * 0.12;
+    }
+    case 'S': {
+      // S: fist with thumb wrapped across the front of the fingers
+      const fist = (softGreaterThan(c.index, 1.4) + softGreaterThan(c.middle, 1.4) + softGreaterThan(c.ring, 1.4) + softGreaterThan(c.pinky, 1.4)) / 4;
+      const thumbOnTop = soft(f.isOnTopOfFist);
+      const thumbNotSide = soft(!f.isSideOfFist);
+      return fist * 0.45 + thumbOnTop * 0.42 + thumbNotSide * 0.13;
+    }
+    case 'T': {
+      // T: fist with thumb tip poking up between index and middle
+      const fist = (softGreaterThan(c.index, 1.3) + softGreaterThan(c.middle, 1.3) + softGreaterThan(c.ring, 1.3) + softGreaterThan(c.pinky, 1.3)) / 4;
+      const pokeBetween = soft(f.isBetweenIM);
+      const notSide = soft(!f.isSideOfFist);
+      return fist * 0.45 + pokeBetween * 0.45 + notSide * 0.10;
+    }
+    case 'U': {
+      // U: index + middle both up, TOGETHER (no gap), others curled, not crossed
+      const twoUp = soft(ext.index && ext.middle);
+      const together = softLessThan(f.spreadIM, 0.25);  // widened from 0.20
+      const othersCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      const pointingUp = soft(f.pointingUp);
+      const notCrossed = soft(!f.crossed);  // critical vs R
+      return twoUp * 0.30 + together * 0.22 + othersCurled * 0.15 + pointingUp * 0.13 + notCrossed * 0.20;
+    }
+    case 'V': {
+      // V: index + middle both up, SPREAD APART, others curled, not crossed
+      const twoUp = soft(ext.index && ext.middle);
+      const spread = softGreaterThan(f.spreadIM, 0.28);  // widened from 0.32
+      const othersCurled = (softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 2;
+      const pointingUp = soft(f.pointingUp);
+      const notCrossed = soft(!f.crossed);
+      return twoUp * 0.30 + spread * 0.25 + othersCurled * 0.15 + pointingUp * 0.13 + notCrossed * 0.17;
+    }
+    case 'W': {
+      // W: index + middle + ring all UP, pinky curled, thumb not relevant
+      const threeUp = soft(ext.index && ext.middle && ext.ring);
+      const pinkyCurled = softGreaterThan(c.pinky, 1.3);
+      const pointingUp = soft(f.pointingUp);
+      const someSpread = softGreaterThan(f.spreadIM, 0.15);
+      return threeUp * 0.40 + pinkyCurled * 0.28 + pointingUp * 0.14 + someSpread * 0.18;
+    }
+    case 'X': {
+      // X: index bent at PIP (hook shape); others curled
+      const indexPartial = softInRange(c.index, 0.9, 2.0, 0.3);
+      const othersCurled = (softGreaterThan(c.middle, 1.3) + softGreaterThan(c.ring, 1.3) + softGreaterThan(c.pinky, 1.3)) / 3;
+      // Index tip should be roughly at or below PIP (hooked)
+      const hooked = softLessThan(f.nlm[8].y - f.nlm[6].y, 0.0);
+      return indexPartial * 0.32 + othersCurled * 0.30 + hooked * 0.38;
+    }
+    case 'Y': {
+      // Y: thumb + pinky both out, middle three curled. Unique "shaka" shape.
+      const thumbOut = soft(ext.thumb);
+      const pinkyOut = softLessThan(c.pinky, 1.0);  // softer than ext.pinky
+      const imrCurled = (softGreaterThan(c.index, 1.3) + softGreaterThan(c.middle, 1.3) + softGreaterThan(c.ring, 1.3)) / 3;
+      // Large distance between thumb tip and pinky tip — they're the extremes
+      const bigSpread = softGreaterThan(dist2d(f.nlm[4], f.nlm[20]), 0.35);
+      return thumbOut * 0.28 + pinkyOut * 0.28 + imrCurled * 0.24 + bigSpread * 0.20;
+    }
+    case 'Z': {
+      // handshape: index up only
+      const onlyIndex = soft(ext.index && !ext.middle && !ext.ring && !ext.pinky);
+      const othersCurled = (softGreaterThan(c.middle, 1.4) + softGreaterThan(c.ring, 1.4) + softGreaterThan(c.pinky, 1.4)) / 3;
+      return (onlyIndex * 0.6 + othersCurled * 0.4) * 0.6; // motion boosts to 1
+    }
+  }
+  return 0;
+}
+
+// Classify: get scores for all letters, return top-1 with margin check
+function classify(features, targetLetter) {
+  const letters = Object.keys(LETTER_INFO);
+  const scores = {};
+  for (const L of letters) scores[L] = scoreLetter(L, features);
+  // Sort
+  const ranked = letters.map(L => [L, scores[L]]).sort((a,b) => b[1] - a[1]);
+  const [topL, topS] = ranked[0];
+  const [secondL, secondS] = ranked[1];
+  const margin = topS - secondS;
+  return { topLetter: topL, topScore: topS, margin, scores };
+}
+
+// ─── MOTION DETECTION (J and Z) ────────────────────────────────────────────
+// Keep a rolling buffer of relevant fingertip positions + timestamps + current pose score
+const motionBuffers = { J: [], Z: [] };
+
+function updateMotionBuffers(rawLm, features, tNow) {
+  // For J: track pinky tip (lm[20])
+  // For Z: track index tip (lm[8])
+  const jBuf = motionBuffers.J;
+  const zBuf = motionBuffers.Z;
+  jBuf.push({ x: rawLm[20].x, y: rawLm[20].y, t: tNow, poseOk: (features.ext.pinky && features.curled.index && features.curled.middle && features.curled.ring) });
+  zBuf.push({ x: rawLm[8].x,  y: rawLm[8].y,  t: tNow, poseOk: (features.ext.index && features.curled.middle && features.curled.ring && features.curled.pinky) });
+  if (jBuf.length > CFG.MOTION_BUFFER_FRAMES) jBuf.shift();
+  if (zBuf.length > CFG.MOTION_BUFFER_FRAMES) zBuf.shift();
+}
+
+function detectJ() {
+  // Require: last ~30 frames show I-pose most of the time, pinky tip traces a downward-then-left (or right) curve.
+  const buf = motionBuffers.J;
+  if (buf.length < 15) return 0;
+  const poseRatio = buf.filter(p => p.poseOk).length / buf.length;
+  if (poseRatio < 0.6) return 0;
+  // Trajectory: need significant Y drop (downward in image = y increases) and then X shift.
+  const yMin = Math.min(...buf.map(p => p.y));
+  const yMax = Math.max(...buf.map(p => p.y));
+  const yRange = yMax - yMin;
+  // x range check — need some horizontal motion too
+  const xMin = Math.min(...buf.map(p => p.x));
+  const xMax = Math.max(...buf.map(p => p.x));
+  const xRange = xMax - xMin;
+  // Minimum trajectory magnitude
+  if (yRange < 0.06 || xRange < 0.04) return 0;
+  // Sequence: in the last ~15 frames, Y should be increasing (hand moves down) then X shift happens toward end.
+  const half = Math.floor(buf.length / 2);
+  const firstHalfYAvg = buf.slice(0, half).reduce((a,b) => a+b.y, 0) / half;
+  const secondHalfYAvg = buf.slice(half).reduce((a,b) => a+b.y, 0) / (buf.length - half);
+  const ySlope = secondHalfYAvg - firstHalfYAvg; // +ve = going down in image → that's the curl of J
+  const xSlope = (buf[buf.length-1].x - buf[Math.floor(buf.length*0.75)].x);
+  // If ySlope > 0.03 (went down) and we see end X shift, looks like J
+  const sawJ = ySlope > 0.02 && Math.abs(xSlope) > 0.01;
+  return sawJ ? 1 : Math.min(1, Math.max(0, (ySlope / 0.04) * 0.6 + (Math.abs(xSlope) / 0.03) * 0.4));
+}
+
+function detectZ() {
+  // Z pattern: 3 strokes — right, down-left, right. Look for 2 direction reversals in x.
+  const buf = motionBuffers.Z;
+  if (buf.length < 20) return 0;
+  const poseRatio = buf.filter(p => p.poseOk).length / buf.length;
+  if (poseRatio < 0.6) return 0;
+  // Compute x velocities across the buffer
+  const vx = [];
+  for (let i = 1; i < buf.length; i++) vx.push(buf[i].x - buf[i-1].x);
+  // Count sign changes
+  let signChanges = 0;
+  let lastSign = 0;
+  for (const v of vx) {
+    if (Math.abs(v) < 0.005) continue;
+    const s = v > 0 ? 1 : -1;
+    if (lastSign !== 0 && s !== lastSign) signChanges++;
+    lastSign = s;
+  }
+  const xMin = Math.min(...buf.map(p => p.x));
+  const xMax = Math.max(...buf.map(p => p.x));
+  const xRange = xMax - xMin;
+  const yMin = Math.min(...buf.map(p => p.y));
+  const yMax = Math.max(...buf.map(p => p.y));
+  const yRange = yMax - yMin;
+  if (xRange < 0.08) return 0;
+  if (yRange < 0.04) return 0;
+  // Require ≥ 2 sign changes for Z
+  if (signChanges >= 2) return 1;
+  if (signChanges === 1) return 0.5;
+  return 0;
+}
+
+function clearMotionBuffers() {
+  motionBuffers.J.length = 0;
+  motionBuffers.Z.length = 0;
+}
+
+// ─── APP STATE ─────────────────────────────────────────────────────────────
+const App = {
+  mode: 'practice',          // 'practice' | 'test'
+  interleave: false,
+  skipMotion: false,
+  leftHanded: false,
+  queue: [],
+  queueIndex: 0,
+  targetLetter: 'A',
+
+  handLandmarker: null,
+  gestureRecognizer: null,
+  useMLModel: false,
+  videoEl: null,
+  canvasEl: null,
+  ctx: null,
+
+  running: false,
+  rafId: null,
+  lastFrameTime: 0,
+  fpsCounter: { count: 0, lastSample: 0, value: 0 },
+
+  // classification state
+  letterConfidence: 0,   // EMA of (1 if classified==target && confident else 0)
+  holdStartTime: null,
+  lastSeenHandTime: 0,
+
+  // session stats
+  sessionStartTime: 0,
+  perLetterStats: {},   // { A: { firstSeen, firstCorrect, timeToCorrect, attempts, status } }
+  totalCorrect: 0,
+
+  // hint timers
+  letterAppearedAt: 0,
+  hintShown: false,
+
+  // cached DOM refs (filled once, avoids getElementById in hot loop)
+  dom: {},
+
+  // throttle: MediaPipe detection at ~20Hz max (50ms), skeleton redraw at same cadence
+  lastDetectTime: 0,
+  DETECT_INTERVAL_MS: 50,
+
+  // last-drawn signature to skip redundant chip/SVG updates
+  lastDetectedLetter: null,
+  lastTargetLetter: null,
+
+  // calibration
+  calibrateEnabled: true,   // toggled from start screen
+  calibration: null,        // loaded from localStorage, { perLetter: {A: 0.45, B: 0.52, ...} }
+
+  // If your dominant hand consistently fails rotation-sensitive letters (G, H, P, Q, T),
+  // toggle this to flip the video input to MediaPipe. Compensates for training-data bias.
+  // ALWAYS mirror the video frames sent to MediaPipe. The camera feed display
+  // stays mirrored too (selfie view via CSS), so users see themselves normally.
+  // But MediaPipe internally sees the already-mirrored frame, which consistently
+  // matches the training distribution. This was the missing piece for
+  // rotation-sensitive letters (P, Q, T, H, G) on the user's dominant hand.
+  mirrorInput: true,
+
+  // Debug overlay — shows top-3 ML scores per frame. Toggle via ?debug=1 URL param.
+  debugMode: false,
+};
+
+// ─── INITIALIZATION ────────────────────────────────────────────────────────
+async function initMediaPipe() {
+  setLoading(10, "Importing MediaPipe vision bundle…");
+  const visionModule = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs");
+  const { FilesetResolver, HandLandmarker, GestureRecognizer } = visionModule;
+  window._mpDrawingUtils = visionModule.DrawingUtils;
+
+  setLoading(35, "Resolving WASM fileset…");
+  const fileset = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
+  );
+
+  // Try to load the custom ASL gesture recognizer (.task file hosted alongside this HTML).
+  // If it fails, gracefully fall back to HandLandmarker + geometric classifier.
+  setLoading(55, "Loading ASL gesture model…");
+  App.useMLModel = false;
+  try {
+    App.gestureRecognizer = await GestureRecognizer.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: "./gesture_recognizer.task",
+        delegate: "GPU",
+      },
+      runningMode: "VIDEO",
+      numHands: 1,
+      minHandDetectionConfidence: 0.3,
+      minHandPresenceConfidence: 0.3,
+      minTrackingConfidence: 0.3,
+    });
+    App.useMLModel = true;
+    console.log('[ActionCensus] Using trained ASL gesture recognizer (.task)');
+  } catch (err) {
+    console.warn('[ActionCensus] Custom .task model not found, falling back to geometric classifier:', err);
+    setLoading(65, "Loading hand landmark model (fallback)…");
+    App.handLandmarker = await HandLandmarker.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "GPU",
+      },
+      runningMode: "VIDEO",
+      numHands: 1,
+      minHandDetectionConfidence: 0.6,
+      minHandPresenceConfidence: 0.6,
+      minTrackingConfidence: 0.6,
+    });
+  }
+
+  setLoading(90, "Requesting camera access…");
+  App.videoEl = document.getElementById('input-video');
+  App.canvasEl = document.getElementById('landmark-canvas');
+  App.ctx = App.canvasEl.getContext('2d');
+
+  // Build video constraints honoring user's camera selection
+  const selectedDeviceId = document.getElementById('cs-device')?.value || '';
+  const videoConstraints = selectedDeviceId
+    ? { deviceId: { exact: selectedDeviceId }, width: { ideal: 960 }, height: { ideal: 720 } }
+    : { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } };
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: videoConstraints,
+    audio: false,
+  });
+  App.videoEl.srcObject = stream;
+  await new Promise(res => App.videoEl.onloadedmetadata = () => res());
+  App.videoEl.play();
+
+  // Apply orientation fix (user-selected, to compensate for rotated virtual cameras etc)
+  const rotation = document.getElementById('cs-rotation')?.value || '0';
+  applyVideoOrientation(rotation);
+
+  // Match canvas resolution to video
+  App.canvasEl.width = App.videoEl.videoWidth;
+  App.canvasEl.height = App.videoEl.videoHeight;
+
+  // Start a frozen-frame watchdog — if video hasn't progressed in 3s, warn the user
+  startFrameFreezeWatchdog();
+
+  setLoading(100, "Ready.");
+}
+
+// Apply CSS transform to compensate for a rotated camera source.
+// Note: this only rotates the VISUAL display — MediaPipe still receives the raw
+// rotated frames. For gesture recognition to work correctly on a rotated camera,
+// the user needs a physically correct camera source. This is mainly a UX cue that
+// something is wrong with the camera, not a true rotation fix.
+function applyVideoOrientation(rotation) {
+  const video = App.videoEl;
+  const canvas = App.canvasEl;
+  // Video is mirrored for selfie view; canvas is NOT mirrored because MediaPipe
+  // now receives pre-mirrored frames and outputs landmarks in mirrored space already.
+  let videoTransform = 'scaleX(-1)';
+  let canvasTransform = 'none';
+  switch (rotation) {
+    case '180':
+      videoTransform = 'scaleX(-1) scaleY(-1)';
+      canvasTransform = 'scaleY(-1)';
+      break;
+    case '90':
+      videoTransform = 'scaleX(-1) rotate(90deg)';
+      canvasTransform = 'rotate(90deg)';
+      break;
+    case '270':
+      videoTransform = 'scaleX(-1) rotate(-90deg)';
+      canvasTransform = 'rotate(-90deg)';
+      break;
+    case 'flipv':
+      videoTransform = 'scaleY(-1)';
+      canvasTransform = 'scaleX(-1) scaleY(-1)';  // compensate for no mirror on input
+      break;
+    default:
+      videoTransform = 'scaleX(-1)';
+      canvasTransform = 'none';
+  }
+  video.style.transform = videoTransform;
+  canvas.style.transform = canvasTransform;
+  App.videoRotation = rotation;
+}
+
+// If the video element's currentTime hasn't advanced in 3 seconds, something is wrong
+// (virtual camera not feeding frames, permissions lost, etc). Surface it to the user.
+function startFrameFreezeWatchdog() {
+  let lastTime = -1;
+  let stuckSince = null;
+  if (App._freezeInterval) clearInterval(App._freezeInterval);
+  App._freezeInterval = setInterval(() => {
+    if (!App.running || !App.videoEl) return;
+    const t = App.videoEl.currentTime;
+    if (t === lastTime) {
+      if (stuckSince === null) stuckSince = performance.now();
+      else if (performance.now() - stuckSince > 3000) {
+        showFrozenCameraWarning();
+      }
+    } else {
+      stuckSince = null;
+      hideFrozenCameraWarning();
+    }
+    lastTime = t;
+  }, 500);
+}
+
+function showFrozenCameraWarning() {
+  let el = document.getElementById('frozen-camera-warning');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'frozen-camera-warning';
+    el.innerHTML = `
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:70;
+                  background:rgba(245,90,66,0.95);padding:1.5rem 2rem;border-radius:16px;
+                  color:#fff;text-align:center;max-width:440px;backdrop-filter:blur(10px);">
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.15em;font-weight:600;margin-bottom:0.8rem;opacity:0.85;font-family:'JetBrains Mono',monospace;">Camera Issue</div>
+        <div style="font-size:1rem;line-height:1.5;margin-bottom:1rem;">
+          Your camera feed appears frozen. This often happens with virtual cameras like OBS.
+        </div>
+        <div style="font-size:0.85rem;opacity:0.9;line-height:1.5;">
+          Try refreshing and selecting a different camera under <em>Camera settings</em> on the start screen.
+        </div>
+      </div>`;
+    document.querySelector('.app-container')?.appendChild(el);
+  }
+  el.style.display = 'block';
+}
+function hideFrozenCameraWarning() {
+  const el = document.getElementById('frozen-camera-warning');
+  if (el) el.style.display = 'none';
+}
+
+// Enumerate cameras and populate the device picker on start screen.
+async function populateCameraList() {
+  try {
+    // Request permission first so device labels become available
+    const tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    tempStream.getTracks().forEach(t => t.stop());
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter(d => d.kind === 'videoinput');
+    const sel = document.getElementById('cs-device');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Default</option>';
+    for (const cam of cams) {
+      const label = cam.label || `Camera ${sel.options.length}`;
+      // Flag likely virtual cameras
+      const isVirtual = /obs|virtual|snap|loopback|manycam/i.test(label);
+      const opt = document.createElement('option');
+      opt.value = cam.deviceId;
+      opt.textContent = isVirtual ? `⚠ ${label} (virtual)` : label;
+      sel.appendChild(opt);
+    }
+  } catch (e) {
+    console.warn('[ActionCensus] Could not enumerate cameras:', e);
+  }
+}
+
+function setLoading(pct, msg) {
+  document.getElementById('loading-progress').style.width = pct + '%';
+  document.getElementById('loading-status').textContent = msg;
+}
+
+// ─── QUEUE SETUP ───────────────────────────────────────────────────────────
+function buildQueue() {
+  let base = App.interleave ? [...ORDER_INTERLEAVED] : [...ORDER_EASY_TO_HARD];
+  if (App.skipMotion) base = base.filter(L => !LETTER_INFO[L].motion);
+  if (App.mode === 'practice') {
+    // just cycle — use interleaved order by default for practice
+    base = App.interleave ? ORDER_INTERLEAVED.slice() : ORDER_EASY_TO_HARD.slice();
+    if (App.skipMotion) base = base.filter(L => !LETTER_INFO[L].motion);
+  }
+  App.queue = base;
+  App.queueIndex = 0;
+  // init stats
+  App.perLetterStats = {};
+  for (const L of base) {
+    App.perLetterStats[L] = {
+      firstSeen: null, firstCorrect: null,
+      timeToCorrect: null, attempts: 0, status: 'pending'
+    };
+  }
+  App.totalCorrect = 0;
+}
+
+function setTargetLetter(L) {
+  App.targetLetter = L;
+  App.letterConfidence = 0;
+  App.holdStartTime = null;
+  App.letterAppearedAt = performance.now();
+  App.hintShown = false;
+  App.predBuffer = [];  // clear temporal votes from previous letter
+  clearMotionBuffers();
+  renderReferenceCard(L);
+  document.getElementById('target-letter').textContent = L;
+  document.getElementById('target-letter').classList.remove('success');
+  updateProgressDisplay();
+  if (App.perLetterStats[L] && !App.perLetterStats[L].firstSeen) {
+    App.perLetterStats[L].firstSeen = performance.now() - App.sessionStartTime;
+  }
+}
+
+function advanceQueue() {
+  const currentL = App.targetLetter;
+  const statsEntry = App.perLetterStats[currentL];
+  if (statsEntry && statsEntry.status === 'pending') {
+    statsEntry.status = 'correct';
+    statsEntry.firstCorrect = performance.now() - App.sessionStartTime;
+    statsEntry.timeToCorrect = statsEntry.firstCorrect - (statsEntry.firstSeen || statsEntry.firstCorrect);
+    App.totalCorrect++;
+  }
+  flashSuccess();
+  document.getElementById('target-letter').classList.add('success');
+  setTimeout(() => {
+    if (App.mode === 'practice') {
+      // cycle
+      App.queueIndex = (App.queueIndex + 1) % App.queue.length;
+      setTargetLetter(App.queue[App.queueIndex]);
+    } else {
+      App.queueIndex++;
+      if (App.queueIndex >= App.queue.length) {
+        endSession();
+        return;
+      }
+      setTargetLetter(App.queue[App.queueIndex]);
+    }
+  }, 600);
+}
+
+function updateProgressDisplay() {
+  const el = document.getElementById('progress-text');
+  if (App.mode === 'practice') {
+    el.innerHTML = `Practice · <span class="pill-accent">${App.targetLetter}</span>`;
+  } else {
+    el.innerHTML = `<span class="pill-accent">${App.queueIndex + 1}</span> / ${App.queue.length}`;
+  }
+}
+
+function renderReferenceCard(L) {
+  const info = LETTER_INFO[L];
+  document.getElementById('ref-letter').textContent = L;
+  document.getElementById('ref-desc').textContent = info.desc;
+  const wrap = document.getElementById('ref-svg-wrap');
+  wrap.innerHTML = '';
+  // Use Wikimedia's Special:Redirect/file endpoint — no hash computation needed
+  const img = document.createElement('img');
+  img.alt = `ASL letter ${L}`;
+  img.loading = 'eager';
+  img.src = `https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/Sign_language_${L}.svg&width=500`;
+  img.onerror = () => { wrap.innerHTML = handSvg(L); };
+  wrap.appendChild(img);
+  const tagsEl = document.getElementById('ref-tags');
+  tagsEl.innerHTML = info.motion ? '<span class="tag motion">Motion</span>' : '<span class="tag">Static</span>';
+  document.getElementById('ref-hint').classList.remove('visible');
+}
+
+function flashSuccess() {
+  const el = document.getElementById('success-flash');
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 300);
+}
+
+// ─── MAIN LOOP ─────────────────────────────────────────────────────────────
+// Draw the current video frame horizontally mirrored onto an offscreen canvas,
+// so we can pass it to MediaPipe as an alternate view. This is used by dual-pass
+// inference to compensate for training-data handedness bias on rotation-sensitive
+// letters (G, H, P, T).
+function getMirroredFrame() {
+  if (!App._mirrorCanvas) {
+    App._mirrorCanvas = document.createElement('canvas');
+    App._mirrorCtx = App._mirrorCanvas.getContext('2d', { willReadFrequently: false });
+  }
+  const vw = App.videoEl.videoWidth;
+  const vh = App.videoEl.videoHeight;
+  if (!vw || !vh) return App.videoEl;  // fallback if video not ready
+  if (App._mirrorCanvas.width !== vw) App._mirrorCanvas.width = vw;
+  if (App._mirrorCanvas.height !== vh) App._mirrorCanvas.height = vh;
+  const ctx = App._mirrorCtx;
+  ctx.save();
+  ctx.translate(vw, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(App.videoEl, 0, 0, vw, vh);
+  ctx.restore();
+  return App._mirrorCanvas;
+}
+
+// Pull the ML model's score for a given letter from a gesture result.
+function getTargetScore(result, letter) {
+  if (!result || !result.gestures || result.gestures.length === 0) return 0;
+  const cats = result.gestures[0];
+  for (const c of cats) {
+    if (c.categoryName === letter) return c.score;
+  }
+  return 0;
+}
+
+function processFrame() {
+  if (!App.running) return;
+  const now = performance.now();
+  const dom = App.dom;
+
+  // Schedule next frame first so the render can pipeline
+  App.rafId = requestAnimationFrame(processFrame);
+
+  // FPS — display-only, cheap
+  App.fpsCounter.count++;
+  if (now - App.fpsCounter.lastSample > 1000) {
+    App.fpsCounter.value = App.fpsCounter.count;
+    App.fpsCounter.count = 0;
+    App.fpsCounter.lastSample = now;
+    if (dom.statFps) dom.statFps.textContent = App.fpsCounter.value;
+  }
+
+  // Session time — only update once per second
+  if (!App._lastTimeUpdate || now - App._lastTimeUpdate > 500) {
+    const elapsed = (now - App.sessionStartTime) / 1000;
+    const mins = Math.floor(elapsed / 60);
+    const secs = Math.floor(elapsed % 60);
+    if (dom.statTime) dom.statTime.textContent = `${mins}:${String(secs).padStart(2,'0')}`;
+    if (dom.statCorrect) dom.statCorrect.textContent = App.totalCorrect;
+    App._lastTimeUpdate = now;
+  }
+
+  // Throttle MediaPipe detection — 20Hz is indistinguishable from 60Hz for static poses
+  // and cuts CPU use by 3x. This is the #1 lag fix.
+  if (now - App.lastDetectTime < App.DETECT_INTERVAL_MS) return;
+  App.lastDetectTime = now;
+
+  // Run MediaPipe. If user has enabled "mirror input" (to fix handedness-sensitive letters),
+  // we feed a pre-mirrored canvas instead of the raw video element.
+  let result = null;
+  try {
+    const inputSource = App.mirrorInput ? getMirroredFrame() : App.videoEl;
+    if (App.useMLModel) {
+      result = App.gestureRecognizer.recognizeForVideo(inputSource, now);
+    } else {
+      result = App.handLandmarker.detectForVideo(inputSource, now);
+    }
+  } catch (e) { /* transient */ }
+
+  const hasHand = result && result.landmarks && result.landmarks.length > 0;
+
+  // Clear + redraw canvas only at detect cadence (not every rAF)
+  App.ctx.clearRect(0, 0, App.canvasEl.width, App.canvasEl.height);
+
+  if (hasHand) {
+    App.lastSeenHandTime = now;
+    if (dom.noHandOverlay && dom.noHandOverlay.classList.contains('active')) {
+      dom.noHandOverlay.classList.remove('active');
+    }
+
+    const lm = result.landmarks[0];
+
+    // Draw skeleton (already throttled via detect cadence)
+    drawHand(lm, App.canvasEl.width, App.canvasEl.height);
+
+    // Build features (always — needed for motion detection and corrective hints)
+    const pxLm = lm.map(p => ({ x: p.x, y: p.y, z: p.z }));
+    const features = extractFeatures(pxLm, (result.handednesses && result.handednesses[0]) || null, App.leftHanded);
+    updateMotionBuffers(pxLm, features, now);
+
+    // Classification path:
+    //   - If ML model is available, trust it for static letters (A-Y except J/Z)
+    //   - For J and Z, we still need the motion detector regardless
+    //   - If ML model failed to load, fall back to geometric rules
+    let rawLetter, rawScore, rawMargin, scores;
+    if (App.useMLModel && result.gestures && result.gestures.length > 0 && result.gestures[0].length > 0) {
+      const g = result.gestures[0][0];
+      rawLetter = g.categoryName === 'none' ? null : g.categoryName;
+      rawScore = g.score;
+      scores = {};
+      for (const cat of result.gestures[0]) scores[cat.categoryName] = cat.score;
+      const sorted = result.gestures[0];
+      rawMargin = sorted.length > 1 ? sorted[0].score - sorted[1].score : sorted[0].score;
+    } else {
+      const c = classify(features, App.targetLetter);
+      rawLetter = c.topLetter; rawScore = c.topScore; rawMargin = c.margin; scores = c.scores;
+    }
+
+    // Apply per-user calibration if available (scales scores relative to their personal baseline)
+    if (rawLetter && App.calibration) {
+      rawScore = applyCalibration(rawLetter, rawScore);
+    }
+
+    // Temporal voting — keep a ring buffer of the last N predictions and take the mode.
+    // This eliminates single-frame flicker which is the main failure mode on curled letters
+    // like S/T/M/N where MediaPipe landmarks are unstable.
+    if (!App.predBuffer) App.predBuffer = [];
+    App.predBuffer.push({ letter: rawLetter, score: rawScore, margin: rawMargin });
+    if (App.predBuffer.length > 7) App.predBuffer.shift();
+
+    // Find the most frequent letter in the buffer
+    const voteCount = {};
+    let maxVotes = 0;
+    let topLetter = rawLetter;
+    for (const p of App.predBuffer) {
+      if (!p.letter) continue;
+      voteCount[p.letter] = (voteCount[p.letter] || 0) + 1;
+      if (voteCount[p.letter] > maxVotes) {
+        maxVotes = voteCount[p.letter];
+        topLetter = p.letter;
+      }
+    }
+    // Average the score and margin across frames that voted for the winner
+    let sumScore = 0, sumMargin = 0, n = 0;
+    for (const p of App.predBuffer) {
+      if (p.letter === topLetter) {
+        sumScore += p.score || 0;
+        sumMargin += p.margin || 0;
+        n++;
+      }
+    }
+    let topScore = n > 0 ? sumScore / n : 0;
+    let margin = n > 0 ? sumMargin / n : 0;
+
+    // Motion override for J and Z (unchanged — motion signals bypass voting)
+    if (App.targetLetter === 'J') {
+      const motionScore = detectJ();
+      if (motionScore > 0.6) {
+        topLetter = 'J';
+        topScore = Math.max(topScore || 0, motionScore);
+        margin = 0.3;
+      }
+    } else if (App.targetLetter === 'Z') {
+      const motionScore = detectZ();
+      if (motionScore > 0.6) {
+        topLetter = 'Z';
+        topScore = Math.max(topScore || 0, motionScore);
+        margin = 0.3;
+      }
+    }
+
+    // Per-letter confidence thresholds.
+    // Default letters require firm confidence. "Hard" letters (curled/hidden shapes)
+    // get moderate relaxation — not so much that confusable pairs (U vs H vs R) collide.
+    const HARD_LETTERS = {
+      S: 0.45, T: 0.45, M: 0.45, N: 0.45, E: 0.50, O: 0.50, X: 0.50,
+      G: 0.45, H: 0.50, P: 0.45, Q: 0.45,
+    };
+    const letterThreshold = HARD_LETTERS[App.targetLetter] || CFG.CONF_THRESHOLD;
+    const letterMarginReq = HARD_LETTERS[App.targetLetter] ? 0.02 : 0.06;
+    // Also require 4+ of 7 frames to agree (strict majority)
+    const voteConfident = maxVotes >= 4;
+
+    // Rescue path: if the buffered winner isn't the target but the target is a CLOSE
+    // runner-up (top-2 in the latest frame's score list AND scored within 0.15 of top),
+    // accept it. This handles cases where MediaPipe's landmark jitter makes the "correct"
+    // letter oscillate with a close confusion. Stricter than before to avoid false positives.
+    if (topLetter !== App.targetLetter) {
+      const latestTargetScore = scores && scores[App.targetLetter] ? scores[App.targetLetter] : 0;
+      const latestTopScore = result?.gestures?.[0]?.[0]?.score || 0;
+      const latestSecondLetter = result?.gestures?.[0]?.[1]?.categoryName || null;
+      const targetVotes = voteCount[App.targetLetter] || 0;
+      // Target must be the actual 2nd place in the latest frame AND scored within 0.15 of top
+      // AND have appeared in the vote buffer 3+ times (stronger signal than before)
+      const isClose2nd = (latestSecondLetter === App.targetLetter) &&
+                        (latestTopScore - latestTargetScore < 0.15);
+      if (targetVotes >= 3 && isClose2nd) {
+        topLetter = App.targetLetter;
+        topScore = Math.max(latestTargetScore, 0.50);
+        margin = 0.03;
+      }
+    }
+
+    // Geometric fallback for P/Q/T — MediaPipe's hand landmarker struggles with
+    // back-of-hand views which these letters often present. When the ML model
+    // confidently reads one of the known confusions (Q→M, P→O or P→C, T→S), but
+    // the geometric rules agree the target IS present, override the ML decision.
+    // This is specifically for the dominant-hand-back-of-hand case that retraining
+    // didn't fully solve.
+    const GEOM_FALLBACK_TARGETS = new Set(['P', 'Q', 'T']);
+    const KNOWN_ML_CONFUSIONS = {
+      P: new Set(['O', 'C', 'X']),
+      Q: new Set(['M', 'N', 'G']),
+      T: new Set(['S', 'A', 'N']),
+    };
+    if (GEOM_FALLBACK_TARGETS.has(App.targetLetter) &&
+        topLetter !== App.targetLetter &&
+        KNOWN_ML_CONFUSIONS[App.targetLetter]?.has(topLetter)) {
+      // Run the geometric classifier on just the target letter
+      const geomScore = scoreLetter(App.targetLetter, features);
+      // Geometric score is 0-1; accept if it's above 0.55 (moderately confident the
+      // handshape geometrically matches the target, even if ML didn't see it).
+      if (geomScore > 0.55) {
+        topLetter = App.targetLetter;
+        topScore = geomScore;
+        margin = 0.05;
+        // For debug visibility
+        if (App.debugMode) {
+          console.log(`[geom-fallback] ${App.targetLetter} accepted via geometric score ${geomScore.toFixed(3)} (ML said ${result?.gestures?.[0]?.[0]?.categoryName})`);
+        }
+      }
+    }
+
+    const detectedCorrect = (topLetter === App.targetLetter
+                            && topScore > letterThreshold
+                            && margin > letterMarginReq
+                            && (voteConfident || (voteCount[App.targetLetter] || 0) >= 2));
+    App.letterConfidence = App.letterConfidence * (1 - CFG.SMOOTHING_ALPHA) + (detectedCorrect ? 1 : 0) * CFG.SMOOTHING_ALPHA;
+
+    // Update detected chip only if changed (avoid DOM writes)
+    if (topLetter !== App.lastDetectedLetter) {
+      if (dom.detectedLetter) dom.detectedLetter.textContent = topLetter || '—';
+      if (dom.detectedChip) {
+        dom.detectedChip.classList.remove('match', 'mismatch');
+        dom.detectedChip.classList.add(topLetter === App.targetLetter ? 'match' : 'mismatch');
+        dom.detectedChip.classList.toggle('active', topScore > 0.4);
+      }
+      App.lastDetectedLetter = topLetter;
+    }
+
+    // Debug overlay (enabled via ?debug=1)
+    if (App.debugMode && scores) {
+      const scoresEl = document.getElementById('debug-scores');
+      const targetEl = document.getElementById('debug-target');
+      const votesEl = document.getElementById('debug-votes');
+      const mirrorEl = document.getElementById('debug-mirror');
+      if (scoresEl) {
+        const entries = Object.entries(scores).sort((a,b) => b[1]-a[1]).slice(0, 5);
+        scoresEl.innerHTML = entries.map(([L, s]) => {
+          const hit = L === App.targetLetter;
+          const color = hit ? '#00e860' : 'rgba(255,255,255,0.85)';
+          return `<div style="color:${color};">${L} <span style="opacity:0.5;">·</span> ${s.toFixed(3)}</div>`;
+        }).join('');
+      }
+      if (targetEl) targetEl.textContent = App.targetLetter;
+      if (votesEl) votesEl.textContent = `${voteCount[App.targetLetter] || 0}/${App.predBuffer.length}`;
+      if (mirrorEl) mirrorEl.textContent = App.mirrorInput ? 'ON' : 'off';
+    }
+
+    // Hold-to-advance
+    if (detectedCorrect) {
+      if (App.holdStartTime == null) App.holdStartTime = now;
+      const heldMs = now - App.holdStartTime;
+      const pct = Math.min(1, heldMs / CFG.HOLD_MS);
+      updateHoldRing(pct);
+      if (heldMs >= CFG.HOLD_MS) {
+        advanceQueue();
+        App.holdStartTime = null;
+        updateHoldRing(0);
+      }
+    } else {
+      if (App.holdStartTime != null) {
+        App.holdStartTime = null;
+        updateHoldRing(0);
+      }
+    }
+
+    if (!App.hintShown && (now - App.letterAppearedAt) > CFG.HINT_AFTER_MS && App.letterConfidence < 0.3) {
+      showCorrectiveHint(App.targetLetter, topLetter, features);
+      App.hintShown = true;
+    }
+
+  } else {
+    if (App.lastDetectedLetter !== null) {
+      if (dom.detectedChip) dom.detectedChip.classList.remove('active', 'match', 'mismatch');
+      if (dom.detectedLetter) dom.detectedLetter.textContent = '—';
+      App.lastDetectedLetter = null;
+    }
+    App.letterConfidence *= 0.8;
+    if (App.holdStartTime != null) {
+      App.holdStartTime = null;
+      updateHoldRing(0);
+    }
+    if (now - App.lastSeenHandTime > CFG.NO_HAND_TIMEOUT_MS) {
+      if (dom.noHandOverlay && !dom.noHandOverlay.classList.contains('active')) {
+        dom.noHandOverlay.classList.add('active');
+      }
+    }
+  }
+}
+
+function updateHoldRing(pct) {
+  const dom = App.dom;
+  const circumference = 2 * Math.PI * 56;
+  if (dom.holdRingFill) dom.holdRingFill.style.strokeDashoffset = String(circumference * (1 - pct));
+  if (dom.holdRingPct) dom.holdRingPct.textContent = Math.round(pct * 100) + '%';
+}
+
+// Draw hand skeleton on canvas — uses image coordinates (0..1 → pixels)
+const HAND_CONNECTIONS = [
+  [0,1],[1,2],[2,3],[3,4],
+  [0,5],[5,6],[6,7],[7,8],
+  [5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],
+  [13,17],[17,18],[18,19],[19,20],
+  [0,17],
+];
+function drawHand(lm, W, H) {
+  const ctx = App.ctx;
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(0,232,96,0.7)';
+  ctx.fillStyle = 'rgba(0,232,96,1)';
+  for (const [a,b] of HAND_CONNECTIONS) {
+    ctx.beginPath();
+    ctx.moveTo(lm[a].x * W, lm[a].y * H);
+    ctx.lineTo(lm[b].x * W, lm[b].y * H);
+    ctx.stroke();
+  }
+  for (const p of lm) {
+    ctx.beginPath();
+    ctx.arc(p.x * W, p.y * H, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Corrective hint: analyze top detected letter vs target, suggest adjustment
+function showCorrectiveHint(target, detected, features) {
+  let hint = '';
+  if (!detected) {
+    hint = 'Hold your hand steady — arm\'s length from the camera.';
+  } else if (detected === target) {
+    hint = 'Almost there — hold the shape steadier.';
+  } else {
+    // common confusions
+    const pairs = {
+      'A|S': 'Thumb on the side of your fist, not on top — like a thumbs-up.',
+      'S|A': 'Wrap your thumb over the top of your fingers.',
+      'M|N': 'Tuck your thumb under three fingers, not two.',
+      'N|M': 'Tuck your thumb under two fingers, not three.',
+      'U|V': 'Keep index and middle fingers touching — don\'t spread them.',
+      'V|U': 'Spread your index and middle apart into a V.',
+      'R|U': 'Cross your index over your middle finger.',
+      'K|V': 'Tuck your thumb between index and middle — thumb out, like a slanted "peace".',
+      'D|F': 'Point index straight up; form loop with middle finger + thumb.',
+      'F|D': 'Pinch only the index to the thumb; keep middle, ring, pinky up.',
+    };
+    const key = `${target}|${detected}`;
+    hint = pairs[key] || `Looks more like "${detected}" — check the reference.`;
+  }
+  const el = document.getElementById('ref-hint');
+  el.textContent = hint;
+  el.classList.add('visible');
+}
+
+// ─── SESSION START/END ─────────────────────────────────────────────────────
+async function startSession() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('page-main').style.display = 'block';
+  buildQueue();
+
+  // Cache DOM refs now so calibration can use them too
+  App.dom = {
+    statFps: document.getElementById('stat-fps'),
+    statTime: document.getElementById('stat-time'),
+    statCorrect: document.getElementById('stat-correct'),
+    noHandOverlay: document.getElementById('no-hand-overlay'),
+    detectedChip: document.getElementById('detected-chip'),
+    detectedLetter: document.getElementById('detected-letter'),
+    holdRingFill: document.getElementById('hold-ring-fill'),
+    holdRingPct: document.getElementById('hold-ring-pct'),
+  };
+
+  // Calibration: runs if user opted in AND no existing calibration exists (or it's stale)
+  if (App.calibrateEnabled && App.useMLModel && needsCalibration()) {
+    await runCalibration();
+  }
+
+  setTargetLetter(App.queue[0]);
+
+  // Countdown
+  const co = document.getElementById('countdown');
+  co.classList.add('active');
+  const cnum = document.getElementById('countdown-num');
+  cnum.classList.remove('go');
+  for (let i = 3; i >= 1; i--) {
+    cnum.textContent = String(i);
+    await sleep(800);
+  }
+  cnum.textContent = 'Go';
+  cnum.classList.add('go');
+  await sleep(500);
+  co.classList.remove('active');
+
+  App.sessionStartTime = performance.now();
+  App.running = true;
+  if (App.debugMode) {
+    const debugEl = document.getElementById('debug-overlay');
+    if (debugEl) debugEl.style.display = 'block';
+  }
+  processFrame();
+}
+
+// ─── CALIBRATION ───────────────────────────────────────────────────────────
+// Per-user confidence calibration for the ML gesture recognizer.
+// We show the user 6 diverse letters, record the model's mean score on their
+// correctly-signed pose, and store those as per-letter "baseline" scores.
+// At inference we compare against these baselines instead of a fixed threshold.
+
+const CALIB_LETTERS = ['A', 'B', 'L', 'V', 'Y', 'S'];  // span pose space: fist, flat, L-shape, spread, thumb+pinky, wrapped-fist
+const CALIB_VERSION = 1;
+const CALIB_STORAGE_KEY = 'actioncensus.asl.calib.v1';
+
+function loadCalibration() {
+  try {
+    const raw = localStorage.getItem(CALIB_STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (data.version !== CALIB_VERSION) return null;
+    return data;
+  } catch (e) { return null; }
+}
+
+function saveCalibration(perLetterScores) {
+  try {
+    localStorage.setItem(CALIB_STORAGE_KEY, JSON.stringify({
+      version: CALIB_VERSION,
+      timestamp: Date.now(),
+      perLetter: perLetterScores,
+    }));
+  } catch (e) { /* storage blocked */ }
+}
+
+function needsCalibration() {
+  const existing = loadCalibration();
+  if (!existing) return true;
+  // Stale after 90 days
+  if (Date.now() - existing.timestamp > 90 * 24 * 60 * 60 * 1000) return true;
+  return false;
+}
+
+// Apply calibration to a raw ML score for a given letter.
+// If the user's baseline for letter L was 0.45, treat 0.45 as their "1.0".
+function applyCalibration(letter, rawScore) {
+  if (!App.calibration || !App.calibration.perLetter) return rawScore;
+  const baseline = App.calibration.perLetter[letter];
+  if (!baseline || baseline < 0.2) return rawScore;  // sanity bound
+  // Scale: if user baseline is 0.5 and model outputs 0.5, treat as full confidence
+  return Math.min(1.0, rawScore / Math.max(baseline, 0.35));
+}
+
+async function runCalibration() {
+  const overlay = document.getElementById('calib-overlay');
+  const letterEl = document.getElementById('calib-letter');
+  const instrEl = document.getElementById('calib-instr');
+  const stepEl = document.getElementById('calib-step-num');
+  const fillEl = document.getElementById('calib-progress-fill');
+  const statusEl = document.getElementById('calib-status');
+  const skipEl = document.getElementById('calib-skip');
+
+  let skipped = false;
+  skipEl.onclick = () => { skipped = true; };
+
+  overlay.classList.add('active');
+
+  // Start a lightweight detection loop just for calibration
+  App.lastDetectTime = 0;
+  const perLetterScores = {};
+
+  for (let i = 0; i < CALIB_LETTERS.length; i++) {
+    if (skipped) break;
+    const L = CALIB_LETTERS[i];
+    letterEl.textContent = L;
+    instrEl.innerHTML = `Sign <em>${L}</em> and hold steady`;
+    stepEl.textContent = String(i + 1);
+    // Set the reference image (Wikimedia with inline SVG fallback)
+    const refImgEl = document.getElementById('calib-ref-img');
+    if (refImgEl) {
+      refImgEl.innerHTML = '';
+      const img = document.createElement('img');
+      img.alt = `ASL letter ${L}`;
+      img.src = `https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/Sign_language_${L}.svg&width=500`;
+      img.onerror = () => { refImgEl.innerHTML = handSvg(L); };
+      refImgEl.appendChild(img);
+    }
+    fillEl.style.width = '0%';
+    statusEl.textContent = 'Waiting for your hand…';
+    statusEl.classList.remove('holding', 'waiting');
+    statusEl.classList.add('waiting');
+
+    // Collect ~2 seconds of stable scores for this letter
+    const scores = [];
+    const HOLD_DURATION_MS = 2500;
+    const startTime = performance.now();
+    let detectionStart = null;
+
+    while (performance.now() - startTime < HOLD_DURATION_MS + 3000) {
+      if (skipped) break;
+      const now = performance.now();
+      // Run detection at 15Hz during calibration
+      if (now - App.lastDetectTime < 66) {
+        await sleep(16);
+        continue;
+      }
+      App.lastDetectTime = now;
+
+      let result = null;
+      try {
+        result = App.gestureRecognizer.recognizeForVideo(App.videoEl, now);
+      } catch (e) { continue; }
+
+      if (!result || !result.gestures || result.gestures.length === 0 || result.gestures[0].length === 0) {
+        statusEl.textContent = 'Waiting for your hand…';
+        statusEl.classList.remove('holding');
+        statusEl.classList.add('waiting');
+        detectionStart = null;
+        await sleep(16);
+        continue;
+      }
+
+      // Find the score for the target letter
+      const g = result.gestures[0];
+      const target = g.find(c => c.categoryName === L);
+      const score = target ? target.score : 0;
+
+      if (score > 0.25) {
+        // User is attempting — start/continue collecting
+        if (detectionStart === null) {
+          detectionStart = now;
+        }
+        scores.push(score);
+        const heldMs = now - detectionStart;
+        const pct = Math.min(100, (heldMs / HOLD_DURATION_MS) * 100);
+        fillEl.style.width = pct + '%';
+        statusEl.textContent = `Holding · ${Math.round(pct)}%`;
+        statusEl.classList.remove('waiting');
+        statusEl.classList.add('holding');
+        if (heldMs >= HOLD_DURATION_MS && scores.length >= 10) break;
+      } else {
+        // Lost the shape — reset
+        detectionStart = null;
+        scores.length = 0;
+        fillEl.style.width = '0%';
+        statusEl.textContent = `Sign ${L} clearly…`;
+        statusEl.classList.remove('holding');
+        statusEl.classList.add('waiting');
+      }
+      await sleep(16);
+    }
+
+    if (scores.length >= 5) {
+      // Use the median of the top-half scores as baseline — robust to outliers
+      const sorted = [...scores].sort((a, b) => a - b);
+      const topHalf = sorted.slice(Math.floor(sorted.length / 2));
+      const median = topHalf[Math.floor(topHalf.length / 2)];
+      perLetterScores[L] = median;
+    }
+
+    // Brief pause between letters
+    if (!skipped) {
+      fillEl.style.width = '100%';
+      statusEl.textContent = '✓ Got it';
+      statusEl.classList.remove('waiting');
+      statusEl.classList.add('holding');
+      await sleep(500);
+    }
+  }
+
+  overlay.classList.remove('active');
+
+  if (!skipped && Object.keys(perLetterScores).length >= 3) {
+    saveCalibration(perLetterScores);
+    App.calibration = { version: CALIB_VERSION, perLetter: perLetterScores, timestamp: Date.now() };
+    console.log('[ActionCensus] Calibration saved:', perLetterScores);
+  }
+}
+
+
+function endSession() {
+  App.running = false;
+  cancelAnimationFrame(App.rafId);
+  document.getElementById('page-main').style.display = 'none';
+  document.body.classList.add('results-page');
+  renderResults();
+  document.getElementById('page-results').style.display = 'block';
+}
+
+function renderResults() {
+  const stats = App.perLetterStats;
+  const total = Object.keys(stats).length;
+  const correct = App.totalCorrect;
+  const accuracy = total ? Math.round(correct / total * 100) : 0;
+  const totalTime = (performance.now() - App.sessionStartTime) / 1000;
+  const avgTime = correct > 0
+    ? (Object.values(stats).filter(s => s.status === 'correct').reduce((a,s) => a + (s.timeToCorrect || 0), 0) / correct / 1000)
+    : 0;
+
+  const cellsHtml = App.queue.map(L => {
+    const s = stats[L];
+    const klass = s.status === 'correct' ? 'correct' : (s.status === 'pending' ? 'skipped' : 'missed');
+    const timeStr = s.timeToCorrect ? `${(s.timeToCorrect / 1000).toFixed(1)}s` : '—';
+    return `<div class="lgr-cell ${klass}">
+      <div class="lgr-letter">${L}</div>
+      <div class="lgr-time">${timeStr}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('page-results').innerHTML = `
+    <div class="results-hero">
+      <div class="r-badge">ActionCensus · ASL Session Complete</div>
+      <h1>${accuracy}% accuracy</h1>
+      <p>You completed ${correct} of ${total} letters in ${totalTime.toFixed(1)}s. Average time per letter: ${avgTime.toFixed(1)}s.</p>
+    </div>
+    <div class="summary-grid">
+      <div class="sum-card"><div class="sum-val">${correct}/${total}</div><div class="sum-label">Correct</div></div>
+      <div class="sum-card"><div class="sum-val">${accuracy}%</div><div class="sum-label">Accuracy</div></div>
+      <div class="sum-card"><div class="sum-val">${totalTime.toFixed(1)}s</div><div class="sum-label">Total time</div></div>
+      <div class="sum-card"><div class="sum-val">${avgTime.toFixed(1)}s</div><div class="sum-label">Per letter</div></div>
+    </div>
+    <div class="letter-grid-results">${cellsHtml}</div>
+    <div class="r-actions">
+      <button class="r-btn primary" id="r-restart">Try again</button>
+      <button class="r-btn" id="r-home">Home</button>
+    </div>
+  `;
+
+  document.getElementById('r-restart').addEventListener('click', () => location.reload());
+  document.getElementById('r-home').addEventListener('click', () => location.reload());
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── WIRING ────────────────────────────────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    App.mode = btn.dataset.mode;
+  });
+});
+document.getElementById('opt-interleave').addEventListener('click', (e) => {
+  e.currentTarget.classList.toggle('on');
+  App.interleave = e.currentTarget.classList.contains('on');
+});
+document.getElementById('opt-skip-motion').addEventListener('click', (e) => {
+  e.currentTarget.classList.toggle('on');
+  App.skipMotion = e.currentTarget.classList.contains('on');
+});
+document.getElementById('opt-mirror').addEventListener('click', (e) => {
+  e.currentTarget.classList.toggle('on');
+  App.leftHanded = e.currentTarget.classList.contains('on');
+});
+document.getElementById('opt-calibrate').addEventListener('click', (e) => {
+  e.currentTarget.classList.toggle('on');
+  App.calibrateEnabled = e.currentTarget.classList.contains('on');
+});
+document.getElementById('begin-main').addEventListener('click', async () => {
+  try { await startSession(); } catch (err) {
+    alert('Error starting session: ' + err.message);
+    console.error(err);
+  }
+});
+document.getElementById('hud-exit').addEventListener('click', () => {
+  if (confirm('End this session?')) {
+    endSession();
+  }
+});
+
+// ─── BOOT ──────────────────────────────────────────────────────────────────
+(async () => {
+  try {
+    // Check URL for debug mode
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('debug') === '1') {
+      App.debugMode = true;
+    }
+
+    // Detect Safari — MediaPipe + Safari + GPU delegate has known shader issues
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+    if (isSafari) {
+      console.warn('[ActionCensus] Safari detected — MediaPipe GPU delegate may be unstable. Chrome is recommended.');
+    }
+
+    await initMediaPipe();
+    document.getElementById('loading-overlay').classList.add('hidden');
+
+    // Populate camera picker and wire rotation selector now that we have permission
+    await populateCameraList();
+    const rotSel = document.getElementById('cs-rotation');
+    if (rotSel) {
+      rotSel.addEventListener('change', () => applyVideoOrientation(rotSel.value));
+    }
+    // Re-init camera when device changes (needs stream re-request)
+    const devSel = document.getElementById('cs-device');
+    if (devSel) {
+      devSel.addEventListener('change', async () => {
+        try {
+          // Stop existing stream, start new one
+          const oldStream = App.videoEl.srcObject;
+          if (oldStream) oldStream.getTracks().forEach(t => t.stop());
+          const deviceId = devSel.value;
+          const constraints = deviceId
+            ? { deviceId: { exact: deviceId }, width: { ideal: 960 }, height: { ideal: 720 } }
+            : { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } };
+          const stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+          App.videoEl.srcObject = stream;
+          await new Promise(res => App.videoEl.onloadedmetadata = () => res());
+          App.videoEl.play();
+          App.canvasEl.width = App.videoEl.videoWidth;
+          App.canvasEl.height = App.videoEl.videoHeight;
+          hideFrozenCameraWarning();
+        } catch (e) {
+          console.error('Camera switch failed:', e);
+          alert('Could not switch to that camera: ' + e.message);
+        }
+      });
+    }
+
+    // Load any existing calibration from localStorage
+    App.calibration = loadCalibration();
+    if (App.calibration) {
+      console.log('[ActionCensus] Loaded existing calibration:', App.calibration.perLetter);
+    }
+
+    // Show a gentle warning on Safari since MediaPipe there is a known hazard
+    if (isSafari) {
+      const startCard = document.querySelector('.start-card');
+      if (startCard) {
+        const warn = document.createElement('div');
+        warn.style.cssText = 'background:rgba(245,166,35,0.08);border:1px solid rgba(245,166,35,0.25);border-radius:12px;padding:0.8rem 1rem;margin-bottom:1.2rem;font-size:0.78rem;color:rgba(245,166,35,0.95);line-height:1.45;';
+        warn.innerHTML = '<strong>Safari detected.</strong> This tool works best in Chrome. Safari may have camera or performance issues.';
+        startCard.insertBefore(warn, startCard.children[1]);
+      }
+    }
+  } catch (e) {
+    console.error(e);
+    document.getElementById('loading-status').textContent = 'Error: ' + e.message;
+  }
+})();
+
+</script>
+</body>
+</html>
