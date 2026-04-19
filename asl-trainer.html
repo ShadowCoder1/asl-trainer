@@ -490,6 +490,43 @@ canvas.landmark-canvas { pointer-events: none; /* landmarks drawn in mirrored sp
   margin-top: 0.5rem; font-weight: 400;
 }
 
+/* Palm orientation hint — shown when palm isn't facing camera for palm-forward letters */
+.palm-hint-overlay {
+  position: absolute; inset: 0;
+  z-index: 12;
+  display: none;
+  align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.palm-hint-overlay.active { display: flex; }
+.palm-hint-panel {
+  background: rgba(245, 166, 35, 0.92);
+  backdrop-filter: blur(8px);
+  padding: 1.5rem 2.5rem;
+  border-radius: 16px;
+  text-align: center;
+  max-width: 480px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+  animation: palmHintPulse 2s ease-in-out infinite;
+}
+@keyframes palmHintPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+.palm-hint-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.18em;
+  color: rgba(0,0,0,0.65);
+  margin-bottom: 0.6rem;
+}
+.palm-hint-text {
+  font-size: clamp(1.2rem, 2.8vw, 1.8rem);
+  font-weight: 600;
+  color: #1a1a1a;
+  line-height: 1.3;
+}
+
 /* Success flash */
 .success-flash {
   position: absolute; inset: 0;
@@ -942,6 +979,14 @@ canvas.landmark-canvas { pointer-events: none; /* landmarks drawn in mirrored sp
       <div class="no-hand-text">
         Show your hand
         <small>Palm roughly facing the camera · arm's length away</small>
+      </div>
+    </div>
+
+    <!-- Palm orientation hint — shown when palm isn't facing camera for palm-forward letters -->
+    <div class="palm-hint-overlay" id="palm-hint-overlay">
+      <div class="palm-hint-panel">
+        <div class="palm-hint-label">Palm orientation</div>
+        <div class="palm-hint-text">Turn your palm to face the camera</div>
       </div>
     </div>
 
@@ -1582,11 +1627,23 @@ function scoreLetter(letter, f) {
       return fist * 0.45 + thumbOnTop * 0.42 + thumbNotSide * 0.13;
     }
     case 'T': {
-      // T: fist with thumb tip poking up between index and middle
-      const fist = (softGreaterThan(c.index, 1.3) + softGreaterThan(c.middle, 1.3) + softGreaterThan(c.ring, 1.3) + softGreaterThan(c.pinky, 1.3)) / 4;
-      const pokeBetween = soft(f.isBetweenIM);
+      // T: fist with thumb tip poking up between index and middle fingers.
+      // Looser than before — thumb just needs to be RAISED (above MCPs) and
+      // in the general area between index MCP and middle MCP x-range.
+      const fist = (softGreaterThan(c.index, 1.2) + softGreaterThan(c.middle, 1.2) + softGreaterThan(c.ring, 1.2) + softGreaterThan(c.pinky, 1.2)) / 4;
+      // Thumb tip raised above the knuckle line
+      const thumbRaised = soft(f.thumbTipY > f.mcpY.middle - 0.10);
+      // Thumb tip x-coordinate somewhere in the index-middle MCP range (with tolerance)
+      const indexMcpX = f.nlm[5].x;
+      const middleMcpX = f.nlm[9].x;
+      const minX = Math.min(indexMcpX, middleMcpX) - 0.08;
+      const maxX = Math.max(indexMcpX, middleMcpX) + 0.08;
+      const thumbInRange = soft(f.thumbTipX > minX && f.thumbTipX < maxX);
+      const pokeBetween = soft(f.isBetweenIM);  // strict version — bonus if it matches
       const notSide = soft(!f.isSideOfFist);
-      return fist * 0.45 + pokeBetween * 0.45 + notSide * 0.10;
+      // Either the strict isBetweenIM OR the looser thumbRaised+thumbInRange combo
+      const thumbCheck = Math.max(pokeBetween, thumbRaised * thumbInRange);
+      return fist * 0.40 + thumbCheck * 0.45 + notSide * 0.15;
     }
     case 'U': {
       // U: index + middle both up, TOGETHER (no gap), others curled, not crossed
@@ -2021,6 +2078,9 @@ function setTargetLetter(L) {
   App.letterAppearedAt = performance.now();
   App.hintShown = false;
   App.predBuffer = [];  // clear temporal votes from previous letter
+  App.palmNotFacingStart = null;  // reset palm-orientation tracker
+  const palmHintEl = document.getElementById('palm-hint-overlay');
+  if (palmHintEl) palmHintEl.classList.remove('active');
   clearMotionBuffers();
   renderReferenceCard(L);
   document.getElementById('target-letter').textContent = L;
@@ -2190,6 +2250,39 @@ function processFrame() {
     const features = extractFeatures(pxLm, (result.handednesses && result.handednesses[0]) || null, App.leftHanded);
     updateMotionBuffers(pxLm, features, now);
 
+    // Palm-orientation hint: letters that canonically require palm-forward.
+    // Exclusions: C, G, H, O (palm sideways), P, Q (palm rotated down),
+    // and motion letters J, Z. Everything else benefits from palm-toward-camera.
+    const PALM_FORWARD_LETTERS = new Set([
+      'A', 'B', 'D', 'E', 'F', 'I', 'K', 'L', 'M', 'N',
+      'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y'
+    ]);
+    if (PALM_FORWARD_LETTERS.has(App.targetLetter)) {
+      // Track consecutive frames where palm is NOT facing camera.
+      // Show hint only after ~800ms of sustained mismatch; hide immediately on correct.
+      if (!features.palmFacing) {
+        App.palmNotFacingStart = App.palmNotFacingStart || now;
+        const duration = now - App.palmNotFacingStart;
+        const hintEl = document.getElementById('palm-hint-overlay');
+        if (duration > 800 && hintEl && !hintEl.classList.contains('active')) {
+          hintEl.classList.add('active');
+        }
+      } else {
+        App.palmNotFacingStart = null;
+        const hintEl = document.getElementById('palm-hint-overlay');
+        if (hintEl && hintEl.classList.contains('active')) {
+          hintEl.classList.remove('active');
+        }
+      }
+    } else {
+      // Non-palm-forward letter — always hide the hint
+      App.palmNotFacingStart = null;
+      const hintEl = document.getElementById('palm-hint-overlay');
+      if (hintEl && hintEl.classList.contains('active')) {
+        hintEl.classList.remove('active');
+      }
+    }
+
     // Classification path:
     //   - If ML model is available, trust it for static letters (A-Y except J/Z)
     //   - For J and Z, we still need the motion detector regardless
@@ -2310,9 +2403,11 @@ function processFrame() {
         KNOWN_ML_CONFUSIONS[App.targetLetter]?.has(topLetter)) {
       // Run the geometric classifier on just the target letter
       const geomScore = scoreLetter(App.targetLetter, features);
-      // Geometric score is 0-1; accept if it's above 0.55 (moderately confident the
-      // handshape geometrically matches the target, even if ML didn't see it).
-      if (geomScore > 0.55) {
+      // Per-letter acceptance bar for the geometric fallback. T gets a lower bar
+      // since MediaPipe's hand landmarks are particularly unreliable on closed-fist
+      // thumb-position letters, and the ML model tends to confuse T with S confidently.
+      const geomThreshold = { T: 0.45, P: 0.55, Q: 0.55 }[App.targetLetter] || 0.55;
+      if (geomScore > geomThreshold) {
         topLetter = App.targetLetter;
         topScore = geomScore;
         margin = 0.05;
@@ -2397,6 +2492,12 @@ function processFrame() {
       if (dom.noHandOverlay && !dom.noHandOverlay.classList.contains('active')) {
         dom.noHandOverlay.classList.add('active');
       }
+    }
+    // Always hide palm hint when no hand
+    App.palmNotFacingStart = null;
+    const palmHintEl = document.getElementById('palm-hint-overlay');
+    if (palmHintEl && palmHintEl.classList.contains('active')) {
+      palmHintEl.classList.remove('active');
     }
   }
 }
